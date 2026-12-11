@@ -1,0 +1,65 @@
+import * as Notifications from 'expo-notifications';
+import { Platform } from 'react-native';
+import type { Reminder } from './domain/reminders';
+
+// Afficher et sonner aussi quand l'app est ouverte.
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
+});
+
+const CHANNEL = 'rappels';
+let queue: Promise<number | false | null> = Promise.resolve(null);
+
+/** Demande l'autorisation (une seule fois à l'écran) et prépare le canal Android. */
+async function ready(): Promise<boolean> {
+  const { granted } = await Notifications.requestPermissionsAsync();
+  if (granted && Platform.OS === 'android') {
+    await Notifications.setNotificationChannelAsync(CHANNEL, {
+      name: 'Rappels',
+      importance: Notifications.AndroidImportance.MAX,
+      sound: 'default',
+    });
+  }
+  return granted;
+}
+
+/**
+ * Remplace tous les rappels programmés par `list`.
+ * Renvoie le nombre programmé, false si l'utilisateur a refusé les notifications, null sur le web ou en cas d'erreur.
+ * shortcut: son système par défaut, pas d'adhan ni de sonnerie en mode silencieux ; il faut un build natif (voir ARCHITECTURE §4).
+ */
+export function scheduleReminders(list: Reminder[]): Promise<number | false | null> {
+  // En file : deux reprogrammations rapprochées ne doivent pas se mélanger.
+  queue = queue.then(async () => {
+    if (Platform.OS === 'web') return null;
+    if (!(await ready())) return false;
+    await Notifications.cancelAllScheduledNotificationsAsync();
+    for (const r of list) {
+      await Notifications.scheduleNotificationAsync({
+        identifier: r.id,
+        content: { title: r.title, body: r.body, sound: true },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.at, channelId: CHANNEL },
+      });
+    }
+    return list.length;
+  }).catch((e) => {
+    console.warn('Rappels non programmés', e);
+    return null;
+  });
+  return queue;
+}
+
+/** Notification d'essai dans 10 secondes, pour vérifier autorisation et son. */
+export async function testReminder(): Promise<boolean> {
+  if (Platform.OS === 'web' || !(await ready())) return false;
+  await Notifications.scheduleNotificationAsync({
+    content: { title: 'Nour Planner', body: 'Test de rappel : tout fonctionne.', sound: true },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 10, channelId: CHANNEL },
+  });
+  return true;
+}

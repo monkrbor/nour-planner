@@ -1,0 +1,560 @@
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { Animated, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { haptic, Pressable, reduceMotion, spring } from '../ui/motion';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { newId, useEvents, useMosque } from '../data/eventsStore';
+import { fetchMosque } from '../data/mawaqit';
+import type { Draft } from '../domain/draft';
+import { computeTimes } from '../domain/prayerCalc';
+import { upcomingReminders, type Reminder } from '../domain/reminders';
+import { scheduleReminders, testReminder } from '../notifications';
+import EventForm, { type Scope } from './EventForm';
+import MosqueScreen from './MosqueScreen';
+import CalendarViews, { type ViewId } from './CalendarViews';
+import { DEFAULT_PRAYER_BLOCK_MIN, layoutColumns, occurrencesForDay, timingLabel } from '../domain/anchoring';
+import {
+  addDays, addMonths, capitalize, formatDuration, formatLongDate, formatShortDate, hhmmToMin, minToHHmm, MONTHS,
+  spokenTime, startOfWeek, toISODate,
+} from '../domain/dates';
+import { nextPrayer } from '../domain/prayers';
+import { deleteOccurrence, editOccurrence } from '../domain/recurrence';
+import {
+  PRAYER_LABELS, PRAYER_ORDER, type CalendarEvent, type ISODate, type PrayerId,
+} from '../domain/types';
+import { fonts, useTheme, type Theme } from '../theme/theme';
+
+const HOUR_H = 84; // px par heure : un bloc de prière de 20 min fait 28 px
+const GUTTER = 60; // colonne des heures
+const PX_PER_MIN = HOUR_H / 60;
+
+const VIEWS: { id: ViewId; label: string; prev: string; next: string }[] = [
+  { id: 'jour', label: 'Jour', prev: 'Jour précédent', next: 'Jour suivant' },
+  { id: 'semaine', label: 'Semaine', prev: 'Semaine précédente', next: 'Semaine suivante' },
+  { id: 'mois', label: 'Mois', prev: 'Mois précédent', next: 'Mois suivant' },
+  { id: 'annee', label: 'Année', prev: 'Année précédente', next: 'Année suivante' },
+];
+
+function nowMinutes() {
+  const d = new Date();
+  return d.getHours() * 60 + d.getMinutes();
+}
+
+export default function DayScreen() {
+  const theme = useTheme();
+  const s = useMemo(() => makeStyles(theme), [theme]);
+  const insets = useSafeAreaInsets();
+
+  const [date, setDate] = useState(() => toISODate(new Date()));
+  const [view, setView] = useState<ViewId>('jour');
+  const [events, updateEvents] = useEvents();
+  const [form, setForm] = useState<{ event?: CalendarEvent; date: ISODate; prayer?: PrayerId } | null>(null);
+  const [mosque, updateMosque] = useMosque();
+  const [mosqueOpen, setMosqueOpen] = useState(false);
+  const [scheduled, setScheduled] = useState<number | false | null>(null);
+  const [nextReminder, setNextReminder] = useState<Reminder | null>(null);
+  const [testMsg, setTestMsg] = useState<string | null>(null);
+  const [now, setNow] = useState(nowMinutes);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+
+  // Le contenu arrive du côté où l'on va (‹ depuis la gauche, › depuis la droite), en fondu sinon.
+  const enter = useRef(new Animated.Value(1)).current;
+  const dir = useRef(0);
+  useEffect(() => {
+    enter.setValue(0);
+    spring(enter, 1).start();
+  }, [view, date, enter]);
+
+  // Pastille des onglets qui glisse jusqu'à l'onglet choisi.
+  const pill = useRef(new Animated.Value(0)).current;
+  const [tabW, setTabW] = useState(0);
+  const viewIndex = VIEWS.findIndex((x) => x.id === view);
+  useEffect(() => {
+    if (reduceMotion) pill.setValue(viewIndex * tabW);
+    else spring(pill, viewIndex * tabW).start();
+  }, [viewIndex]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function go(nextDate: ISODate, nextView: ViewId, direction = 0) {
+    dir.current = reduceMotion ? 0 : direction;
+    if (nextView !== view) haptic.select();
+    setView(nextView);
+    setDate(nextDate);
+  }
+
+  const today = toISODate(new Date());
+  const isToday = date === today;
+
+  // Horaires de la mosquée pour le jour affiché.
+  const prayers = useMemo(() => (mosque ? computeTimes(mosque, date) : null), [mosque, date]);
+
+  // 1re ouverture : choisir sa mosquée ou sa ville.
+  const needsMosque = !!mosque && !mosque.configured;
+  useEffect(() => {
+    if (needsMosque) setMosqueOpen(true);
+  }, [needsMosque]);
+
+  // Mawaqit : relit le calendrier une fois par mois ; en cas d'échec on garde l'ancien.
+  useEffect(() => {
+    const month = today.slice(0, 7);
+    if (!mosque?.slug || mosque.fetchedMonth === month) return;
+    const slug = mosque.slug;
+    fetchMosque(slug)
+      .then(({ calendar }) => updateMosque((m) => (m.slug === slug ? { ...m, calendar, fetchedMonth: month } : m)))
+      .catch((e) => console.warn('Mise à jour Mawaqit impossible', e));
+  }, [mosque?.slug, mosque?.fetchedMonth, today]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Reprogramme les rappels des 7 prochains jours à chaque changement.
+  // shortcut: fenêtre recalculée seulement quand l'app est ouverte ; ajouter une tâche de fond avant la publication.
+  useEffect(() => {
+    if (!events || !mosque) return;
+    const list = upcomingReminders(events, new Date(), 7, (d) => computeTimes(mosque, d));
+    setNextReminder(list[0] ?? null);
+    setTestMsg(null);
+    scheduleReminders(list).then(setScheduled);
+  }, [events, mosque]);
+
+  // Ligne « maintenant » rafraîchie chaque minute.
+  useEffect(() => {
+    const id = setInterval(() => setNow(nowMinutes()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+
+  // Défilement initial : 1 h avant maintenant (aujourd'hui) ou un peu avant le Fajr.
+  useEffect(() => {
+    if (!prayers) return;
+    const target = isToday ? now - 60 : hhmmToMin(prayers.fajr) - 30;
+    requestAnimationFrame(() =>
+      scrollRef.current?.scrollTo({ y: Math.max(0, target * PX_PER_MIN), animated: false }),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prayers, date, view]);
+
+  const v = VIEWS.find((x) => x.id === view)!;
+  const move = (n: number) =>
+    go(
+      view === 'jour' ? addDays(date, n) : view === 'semaine' ? addDays(date, 7 * n) : addMonths(date, view === 'mois' ? n : 12 * n),
+      view,
+      n,
+    );
+  const periodTitle =
+    view === 'semaine'
+      ? `${formatShortDate(startOfWeek(date))} – ${formatShortDate(addDays(startOfWeek(date), 6))}`
+      : view === 'mois'
+        ? capitalize(`${MONTHS[Number(date.slice(5, 7)) - 1]} ${date.slice(0, 4)}`)
+        : date.slice(0, 4);
+
+  const occurrences = useMemo(
+    () => (prayers && events ? layoutColumns(occurrencesForDay(events, date, prayers)) : []),
+    [events, date, prayers],
+  );
+
+  const upcoming = prayers && isToday ? nextPrayer(prayers, now) : null;
+
+  function save(draft: Draft, scope: Scope) {
+    const id = form?.event?.id;
+    const occDate = form!.date;
+    if (!id) updateEvents((evs) => [...evs, { id: newId(), ...draft }]);
+    else if (scope === 'occurrence') {
+      const { title, timing, durationMin, reminders } = draft;
+      updateEvents((evs) =>
+        evs.map((e) => (e.id === id ? editOccurrence(e, occDate, { title, timing, durationMin, reminders }) : e)),
+      );
+    } else updateEvents((evs) => evs.map((e) => (e.id === id ? { ...e, ...draft } : e)));
+    haptic.success();
+    setForm(null);
+  }
+
+  function remove(scope: Scope) {
+    const id = form?.event?.id;
+    const occDate = form!.date;
+    updateEvents((evs) =>
+      scope === 'occurrence'
+        ? evs.map((e) => (e.id === id ? deleteOccurrence(e, occDate) : e))
+        : evs.filter((e) => e.id !== id),
+    );
+    haptic.warning();
+    setForm(null);
+  }
+
+  return (
+    <View style={[s.root, { paddingTop: insets.top }]}>
+      {/* En-tête */}
+      <View style={s.header}>
+        <View
+          style={s.tabs}
+          accessibilityRole="tablist"
+          onLayout={(e) => {
+            const w = (e.nativeEvent.layout.width - 8) / VIEWS.length; // 8 = marges + bordures
+            setTabW(w);
+            pill.setValue(viewIndex * w);
+          }}
+        >
+          {tabW > 0 && (
+            <Animated.View pointerEvents="none" style={[s.pill, { width: tabW, transform: [{ translateX: pill }] }]} />
+          )}
+          {VIEWS.map((x) => {
+            const on = x.id === view;
+            return (
+              <Pressable
+                key={x.id}
+                onPress={() => go(date, x.id)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: on }}
+                style={s.tab}
+              >
+                <Text style={[s.tabText, on && s.tabTextOn]}>{x.label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <View style={s.dateRow}>
+          <NavButton label="‹" a11y={v.prev} onPress={() => move(-1)} theme={theme} />
+          <View style={s.dateCenter}>
+            {view === 'jour' ? (
+              <Text style={s.dateTitle} accessibilityRole="header" accessibilityLabel={formatLongDate(date)}>
+                <Text style={s.weekday}>{capitalize(formatLongDate(date).split(' ')[0])}{'\n'}</Text>
+                {formatLongDate(date).split(' ').slice(1).join(' ')}
+              </Text>
+            ) : (
+              <Text style={s.dateTitle} accessibilityRole="header">{periodTitle}</Text>
+            )}
+            {!isToday && (
+              <Pressable onPress={() => go(today, view, today > date ? 1 : -1)} accessibilityRole="button" hitSlop={10}>
+                <Text style={s.todayLink}>Revenir à aujourd'hui</Text>
+              </Pressable>
+            )}
+          </View>
+          <NavButton label="›" a11y={v.next} onPress={() => move(1)} theme={theme} />
+        </View>
+
+        <View style={s.mosqueRow}>
+          <Pressable
+            onPress={() => setMosqueOpen(true)}
+            disabled={!mosque}
+            accessibilityRole="button"
+            accessibilityLabel={`Horaires : ${mosque?.name ?? ''}. ${mosque?.configured ? 'Modifier' : 'Choisir ma mosquée'}`}
+            hitSlop={10}
+            style={s.mosqueBtn}
+          >
+            <Text style={s.mosqueText} numberOfLines={1}>
+              {mosque?.name} <Text style={s.mosqueEdit}>· {mosque?.configured ? 'Modifier' : 'Choisir ma mosquée'}</Text>
+            </Text>
+          </Pressable>
+          {upcoming && (
+            <Text style={s.nextPrayer} accessibilityLiveRegion="polite">
+              {PRAYER_LABELS[upcoming.id]} dans{' '}
+              {formatDuration(upcoming.tomorrow ? upcoming.atMin + 1440 - now : upcoming.atMin - now)}
+            </Text>
+          )}
+        </View>
+        {scheduled === false && (
+          <Text style={s.notifOff} accessibilityRole="alert">
+            Notifications désactivées : active-les dans Réglages → Expo Go pour recevoir tes rappels.
+          </Text>
+        )}
+        {typeof scheduled === 'number' && (
+          <View style={s.reminderRow}>
+            <Text style={s.mosqueText}>
+              {testMsg ??
+                (nextReminder
+                  ? `Prochain rappel : ${nextReminder.title}, ${
+                      toISODate(nextReminder.at) === today ? '' : `${formatShortDate(toISODate(nextReminder.at))} `
+                    }à ${minToHHmm(nextReminder.at.getHours() * 60 + nextReminder.at.getMinutes())}`
+                  : 'Aucun rappel à venir')}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Tester un rappel dans 10 secondes"
+              hitSlop={10}
+              onPress={() =>
+                testReminder().then((ok) =>
+                  setTestMsg(ok ? 'Test envoyé : notification dans 10 s (sonnerie activée)' : 'Notifications refusées'),
+                )
+              }
+            >
+              <Text style={s.mosqueEdit}>Tester</Text>
+            </Pressable>
+          </View>
+        )}
+      </View>
+
+      <Animated.View
+        style={{
+          flex: 1,
+          opacity: enter.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }),
+          transform: [{ translateX: enter.interpolate({ inputRange: [0, 1], outputRange: [dir.current * 32, 0] }) }],
+        }}
+      >
+      {view !== 'jour' && events && mosque && (
+        <CalendarViews
+          view={view}
+          date={date}
+          today={today}
+          events={events}
+          timesFor={(d) => computeTimes(mosque, d)}
+          onOpenDay={(d) => go(d, 'jour')}
+          onOpenMonth={(d) => go(d, 'mois')}
+          onEditEvent={(id, d) => setForm({ event: events.find((e) => e.id === id), date: d })}
+          bottomPad={120 + insets.bottom}
+        />
+      )}
+
+      {/* Timeline */}
+      {view === 'jour' && (
+      <ScrollView ref={scrollRef} contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}>
+        <View style={{ height: 24 * HOUR_H }}>
+          {Array.from({ length: 24 }, (_, h) => (
+            <View key={h} style={[s.hourRow, { top: h * HOUR_H }]} importantForAccessibility="no-hide-descendants">
+              <Text style={s.hourLabel}>{h === 0 ? '' : `${String(h).padStart(2, '0')}:00`}</Text>
+              <View style={s.hourLine} />
+            </View>
+          ))}
+
+          {/* Prières : repères fixes, blocs colorés pleine largeur */}
+          {prayers &&
+            PRAYER_ORDER.map((id) => {
+              const at = hhmmToMin(prayers[id]);
+              const c = theme.prayer[id];
+              return (
+                <Pressable
+                  key={id}
+                  onPress={() => setForm({ date, prayer: id })}
+                  disabled={!events}
+                  hitSlop={{ top: 8, bottom: 8 }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Prière ${PRAYER_LABELS[id]}, ${spokenTime(at)}`}
+                  accessibilityHint="Ajoute un événement après cette prière"
+                  style={({ pressed }) => [
+                    s.prayer,
+                    pressed && { opacity: 0.7 },
+                    {
+                      top: at * PX_PER_MIN,
+                      height: DEFAULT_PRAYER_BLOCK_MIN * PX_PER_MIN,
+                      backgroundColor: c.bg,
+                      borderLeftColor: c.edge,
+                    },
+                  ]}
+                >
+                  <Text style={[s.prayerName, { color: c.text }]} numberOfLines={1}>
+                    {PRAYER_LABELS[id]}
+                  </Text>
+                  <Text style={[s.prayerTime, { color: c.text }]}>{prayers[id]}</Text>
+                </Pressable>
+              );
+            })}
+
+          {/* Événements : cartes blanches */}
+          <View style={s.eventsLayer} pointerEvents="box-none">
+          {occurrences.map((o) => {
+            const top = o.startMin * PX_PER_MIN;
+            const height = Math.max(44, (o.endMin - o.startMin) * PX_PER_MIN - 2);
+            const compact = height < 64;
+            const anchor = timingLabel(o.timing);
+            const time = `${minToHHmm(o.startMin)} – ${minToHHmm(o.endMin)}`;
+            const widthPct = 100 / o.columns;
+            return (
+              <Pressable
+                key={`${o.eventId}-${o.date}`}
+                onPress={() => setForm({ event: events?.find((e) => e.id === o.eventId), date: o.date })}
+                accessibilityRole="button"
+                accessibilityLabel={[
+                  o.title,
+                  `de ${spokenTime(o.startMin)} à ${spokenTime(o.endMin)}`,
+                  anchor,
+                  o.isRecurring ? 'récurrent' : null,
+                  o.reminders.length ? `${o.reminders.length} rappel${o.reminders.length > 1 ? 's' : ''}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(', ')}
+                style={({ pressed }) => [
+                  s.eventWrap,
+                  { top, height, left: `${o.column * widthPct}%`, width: `${widthPct}%` },
+                  pressed && { opacity: 0.7 },
+                ]}
+              >
+                <View style={[s.event, o.color && { backgroundColor: theme.event[o.color].bg, borderLeftWidth: 5, borderLeftColor: theme.event[o.color].edge }]}>
+                  <Text style={s.eventTitle} numberOfLines={compact ? 1 : 2}>
+                    {o.title}
+                    {compact && <Text style={s.eventMeta}>{'  '}{minToHHmm(o.startMin)}</Text>}
+                  </Text>
+                  {!compact && (
+                    <Text style={s.eventMeta} numberOfLines={1}>
+                      {anchor ? `${anchor} · ` : ''}
+                      {time}
+                    </Text>
+                  )}
+                  {!compact && (o.isRecurring || o.reminders.length > 0) && (
+                    <Text style={s.eventBadges} numberOfLines={1}>
+                      {o.isRecurring ? '↻ Récurrent' : ''}
+                      {o.isRecurring && o.reminders.length ? '   ' : ''}
+                      {o.reminders.length
+                        ? `◷ ${o.reminders.map((m) => (m === 0 ? "à l'heure" : `${m} min avant`)).join(', ')}`
+                        : ''}
+                    </Text>
+                  )}
+                </View>
+              </Pressable>
+            );
+          })}
+          </View>
+
+          {/* Ligne « maintenant » */}
+          {isToday && (
+            <View
+              pointerEvents="none"
+              importantForAccessibility="no-hide-descendants"
+              style={[s.nowLine, { top: now * PX_PER_MIN }]}
+            >
+              <View style={s.nowDot} />
+            </View>
+          )}
+        </View>
+      </ScrollView>
+      )}
+      </Animated.View>
+
+      {/* Ajouter un événement */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Ajouter un événement"
+        disabled={!events}
+        onPress={() => setForm({ date })}
+        style={({ pressed }) => [s.fab, { bottom: 24 + insets.bottom }, pressed && { opacity: 0.85 }]}
+      >
+        <Text style={s.fabText}>+</Text>
+      </Pressable>
+
+      {mosqueOpen && mosque && (
+        <MosqueScreen
+          value={mosque}
+          date={date}
+          onSave={(m) => {
+            updateMosque(() => m);
+            haptic.success();
+            setMosqueOpen(false);
+          }}
+          onClose={() => setMosqueOpen(false)}
+        />
+      )}
+
+      {form && (
+        <EventForm event={form.event} date={form.date} prayer={form.prayer} onSave={save} onDelete={remove} onClose={() => setForm(null)} />
+      )}
+    </View>
+  );
+}
+
+function NavButton({ label, a11y, onPress, theme }: { label: string; a11y: string; onPress: () => void; theme: Theme }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={a11y}
+      style={({ pressed }) => ({
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: pressed ? theme.border : 'transparent',
+      })}
+    >
+      <Text style={{ fontSize: 30, lineHeight: 34, color: theme.primary, fontFamily: fonts.regular }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const makeStyles = (t: Theme) =>
+  StyleSheet.create({
+    root: { flex: 1, backgroundColor: t.bg },
+    header: {
+      paddingHorizontal: 16,
+      paddingBottom: 10,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: t.accent,
+      backgroundColor: t.bg,
+    },
+    tabs: { flexDirection: 'row', marginTop: 8, borderRadius: 12, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border, padding: 3 },
+    tab: { flex: 1, minHeight: 40, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+    pill: { position: 'absolute', top: 3, bottom: 3, left: 3, borderRadius: 9, backgroundColor: t.primary },
+    tabText: { fontFamily: fonts.regular, fontSize: 15, color: t.text },
+    tabTextOn: { fontFamily: fonts.bold, color: t.onPrimary },
+    dateRow: { flexDirection: 'row', alignItems: 'center', marginTop: 8 },
+    dateCenter: { flex: 1, alignItems: 'center' },
+    dateTitle: { fontFamily: fonts.bold, fontSize: 22, lineHeight: 27, letterSpacing: -0.4, color: t.text, textAlign: 'center' },
+    weekday: { fontFamily: fonts.regular, fontSize: 15, letterSpacing: 0, color: t.textMuted },
+    todayLink: { fontFamily: fonts.regular, fontSize: 14, color: t.primary, textDecorationLine: 'underline', marginTop: 2 },
+    mosqueRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6, gap: 8 },
+    mosqueBtn: { flex: 1, minHeight: 32, justifyContent: 'center' },
+    mosqueText: { fontFamily: fonts.regular, fontSize: 14, color: t.textMuted },
+    mosqueEdit: { fontFamily: fonts.bold, color: t.primary },
+    notifOff: { fontFamily: fonts.regular, fontSize: 14, color: t.now, marginTop: 6 },
+    reminderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4, gap: 8 },
+    nextPrayer: { fontFamily: fonts.bold, fontSize: 14, color: t.primary },
+
+    hourRow: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', alignItems: 'flex-start' },
+    hourLabel: {
+      width: GUTTER,
+      paddingRight: 8,
+      textAlign: 'right',
+      fontFamily: fonts.regular,
+      fontSize: 13,
+      color: t.textMuted,
+      marginTop: -9,
+    },
+    hourLine: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: t.hourLine },
+
+    prayer: {
+      position: 'absolute',
+      left: GUTTER,
+      right: 8,
+      borderLeftWidth: 4,
+      borderRadius: 6,
+      paddingHorizontal: 10,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    prayerName: { fontFamily: fonts.bold, fontSize: 15 },
+    prayerTime: { fontFamily: fonts.bold, fontSize: 15 },
+
+    eventsLayer: { position: 'absolute', top: 0, bottom: 0, left: GUTTER + 12, right: 8 },
+    eventWrap: { position: 'absolute', paddingRight: 3 },
+    event: {
+      flex: 1,
+      backgroundColor: t.surface,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: t.border,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      shadowColor: '#000',
+      shadowOpacity: t.dark ? 0 : 0.05,
+      shadowRadius: 4,
+      shadowOffset: { width: 0, height: 1 },
+      elevation: t.dark ? 0 : 1,
+    },
+    eventTitle: { fontFamily: fonts.bold, fontSize: 16, color: t.text },
+    eventMeta: { fontFamily: fonts.regular, fontSize: 14, color: t.textMuted, marginTop: 2 },
+    eventBadges: { fontFamily: fonts.regular, fontSize: 13, color: t.textMuted, marginTop: 4 },
+
+    nowLine: { position: 'absolute', left: GUTTER - 4, right: 0, height: 2, backgroundColor: t.now },
+    nowDot: { position: 'absolute', left: -4, top: -4, width: 10, height: 10, borderRadius: 5, backgroundColor: t.now },
+
+    fab: {
+      position: 'absolute',
+      right: 20,
+      width: 60,
+      height: 60,
+      borderRadius: 30,
+      backgroundColor: t.primary,
+      alignItems: 'center',
+      justifyContent: 'center',
+      shadowColor: '#000',
+      shadowOpacity: 0.2,
+      shadowRadius: 6,
+      shadowOffset: { width: 0, height: 3 },
+      elevation: 4,
+    },
+    fabText: { fontSize: 32, lineHeight: 36, color: t.onPrimary, fontFamily: fonts.regular },
+  });

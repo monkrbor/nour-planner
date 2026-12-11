@@ -1,0 +1,69 @@
+
+## But
+Calendrier personnel pour musulmans, gratuit et accessible. Organiser la journée autour des cinq prières, ne rater aucun rappel.
+
+## Fonctionnalités
+- Vues jour, semaine, mois, année. Les cinq prières en repères fixes.
+- Événements placés avant ou après une prière (ex. "Sport après le Maghreb").
+- Horaires Mawaqit : choix de la mosquée, horaires affichés et utilisés.
+- Événements : titre, date, heure, durée, répétition (tous les jours, semaines, mois, un jour précis comme tous les lundis, ou des dates choisies).
+- Rappels : un ou plusieurs par événement (ex. 10 min avant, à l'heure exacte).
+- Notifications fortes : sonnerie même en silencieux. Son adhan ou sonnerie classique.
+- Compte utilisateur, synchro entre appareils.
+
+## Contraintes
+- Gratuit, sans pub intrusive.
+- Accessible : texte lisible, contrastes suffisants.
+- Design : fond crème, vert profond pour les actions, doré discret, mode sombre.
+- Interface en français.
+
+## Stack
+- Expo SDK 58 (React Native 0.88), TypeScript, iOS et Android. Testé avec Expo Go sur iPhone et en version web.
+- Police unique : Atkinson Hyperlegible.
+- Stockage local : AsyncStorage (une clé JSON pour les événements, une pour la mosquée).
+- Horaires : calendrier annuel lu sur la page Mawaqit de la mosquée ; sinon calculés sur le téléphone avec la bibliothèque `adhan`. Ville et position : `expo-location`.
+- Vibrations : `expo-haptics`. Animations : `Animated` de React Native (ressorts sans rebond), composant commun `src/ui/motion.tsx`.
+- Notifications : `expo-notifications` (notifications locales programmées).
+- Tests : Jest (`npm test`), vérification des types (`npm run typecheck`).
+- Lancer : `npx expo start --lan`, puis scanner le QR code avec Expo Go (même compte Expo sur le PC et l'iPhone).
+
+## État
+_Mis à jour le 7 décembre 2026._
+
+- Fait :
+  - Vue jour : prières en blocs colorés, ligne « maintenant », compte à rebours jusqu'à la prochaine prière, navigation jour par jour, mode sombre.
+  - Onglets Jour / Semaine / Mois / Année. Semaine : liste des 7 jours avec les horaires de prière et les événements. Mois : grille avec une pastille de couleur par événement. Année : 12 mini-calendriers, jours occupés soulignés. Toucher un jour ouvre la journée, toucher un mois ouvre le mois. Les flèches avancent d'un jour, d'une semaine, d'un mois ou d'un an.
+  - Toucher façon Apple : chaque bouton s'enfonce légèrement en ressort dès qu'on le touche ; la pastille des onglets glisse ; le contenu arrive du côté où l'on navigue (‹ gauche, › droite) ; titres resserrés. Vibrations légères (changer de vue, enregistrer, supprimer). Tout respecte le réglage « Réduire les animations » de l'iPhone.
+  - Couleur par événement (vert, bleu, violet, rose, orange, gris ou aucune), commune à toute la série.
+  - Formulaire « + » : créer, modifier, supprimer un événement ; heure fixe ou avant/après une prière avec décalage ; durée ; répétitions (aucune, tous les jours, certains jours de la semaine, tous les mois, dates cochées sur 4 semaines) ; plusieurs rappels.
+  - Modifier ou supprimer une seule occurrence ou toute la série.
+  - Toucher une prière ouvre le formulaire réglé sur « Après cette prière ».
+  - Sauvegarde sur l'appareil (gardé après fermeture de l'app).
+  - Écran « Horaires de prière » (s'ouvre tout seul au 1er lancement) : coller le lien Mawaqit de sa mosquée → l'app affiche le nom et les horaires du jour → « Utiliser ces horaires ». Calendrier de l'année gardé sur le téléphone, relu une fois par mois (l'ancien est gardé si ça échoue).
+  - Sans Mawaqit : saisir sa ville (l'app affiche « Ville, Pays » pour valider) ou utiliser sa position. Horaires calculés, méthode choisie d'après le pays (France/Belgique/Suisse : 12°, Arabie saoudite : Umm al-Qura, ailleurs : Ligue islamique mondiale). Plus de degrés ni d'ajustement à la minute.
+  - Rappels programmés en notifications locales sur 7 jours glissants (60 au maximum, limite iOS).
+  - En haut de l'écran : « Prochain rappel : Titre à HH:MM » + bouton « Tester » (notification d'essai dans 10 s).
+  - Rappels par défaut d'un nouvel événement : 10 min avant + à l'heure exacte.
+  - 22 tests automatiques (navigation semaine/mois, couleurs, récurrence, ancrage aux prières, rappels, horaires Mawaqit et calculés, lecture du lien et de la page Mawaqit, validation).
+- Publication sans PC (11 déc.) : EAS Update gratuit, projet @tiopm/nour-planner, branche `main`, runtimeVersion `exposdk:58.0.0` (policy sdkVersion, obligatoire pour Expo Go). S'ouvre dans Expo Go connecté au même compte Expo. Republier après chaque changement : `npx eas-cli update --branch main --platform ios --environment production --message "..."` (avec `EAS_NO_VCS=1` tant qu'il n'y a pas de git).
+- En cours : tester sur l'iPhone les animations, les vibrations, les vues et les couleurs (vérifiées seulement dans le navigateur), le lien Mawaqit de sa mosquée, la recherche de ville et la position (impossible à tester en version web) ; vérifier qu'un vrai rappel d'événement sonne (le bouton « Tester » fonctionne, vérifié le 7 déc.).
+  - 7 déc. : rappel de 10 h non reçu → l'iPhone tournait sur une ancienne version cassée, sans le code des rappels.
+  - 7 déc. : rappel de 10 h 50 non reçu → cause probable : l'événement n'avait que « 10 min avant » (10 h 40), déjà passé au moment de la création. Corrigé par les rappels par défaut + l'affichage du prochain rappel. Les anciens événements gardent leurs rappels d'avant.
+- À faire :
+  - Glisser le doigt à gauche/droite pour changer de jour (aujourd'hui : flèches ‹ ›).
+  - Créer un événement directement depuis une case du mois (aujourd'hui : ouvrir le jour puis « + »).
+  - Compte et synchro entre appareils.
+  - Sonnerie adhan / sonnerie en mode silencieux (impossible gratuitement sur iPhone, voir Décisions).
+  - Choisir une date lointaine directement dans le formulaire (aujourd'hui : naviguer jusqu'au jour avant « + ») ; dates cochées au-delà de 4 semaines ; date de fin d'une répétition.
+  - Reprogrammer les rappels en arrière-plan (aujourd'hui : seulement quand l'app est ouverte).
+  - Publier la web-app gratuite à ajouter à l'écran d'accueil de l'iPhone.
+- Décisions :
+  - Expo, design crème et vert.
+  - 100 % gratuit : on développe avec Expo Go, puis on publie une web-app (pas de compte Apple Developer à 99 $/an pour l'instant).
+  - Horaires Mawaqit : leur API refuse l'accès (erreur 401), donc pas de recherche de mosquée par nom. L'app lit la page publique de la mosquée (lien collé par l'utilisateur), qui contient le calendrier de l'année. Usage personnel uniquement : si Mawaqit change sa page, la lecture cassera (les horaires déjà enregistrés restent). Pour publier l'app, il faudrait un accord avec Mawaqit.
+  - Sur iPhone, sonner en mode silencieux exige une autorisation spéciale d'Apple (Critical Alerts) ou AlarmKit, donc un build natif payant. En attendant : son de notification normal. Sur Android, c'est faisable gratuitement.
+  - Vue semaine en liste plutôt qu'en grille de 7 colonnes : illisible sur un écran de téléphone.
+  - Démarrage sans données de démo : le calendrier ne contient que ce que l'utilisateur crée.
+- Problèmes ouverts :
+  - Sur la version web ouverte dans Safari sur l'iPhone : erreur « Cannot find single active touch », les boutons ne répondent pas. Expo Go fonctionne.
+  - Si on supprime Expo Go ou ses données, les événements sont perdus (pas de compte ni de sauvegarde en ligne).

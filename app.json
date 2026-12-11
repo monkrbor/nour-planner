@@ -1,0 +1,43 @@
+{
+  "expo": {
+    "name": "Nour Planner",
+    "slug": "nour-planner",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#FBF7EE",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "app.nourplanner"
+    },
+    "android": {
+      "package": "app.nourplanner",
+      "adaptiveIcon": {
+        "backgroundColor": "#FBF7EE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-font"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "7fdbb481-4909-4e3f-85fe-cafdbd446f5a"
+      }
+    },
+    "owner": "tiopm",
+    "runtimeVersion": {
+      "policy": "sdkVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/7fdbb481-4909-4e3f-85fe-cafdbd446f5a"
+    }
+  }
+}

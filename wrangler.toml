@@ -14,7 +14,7 @@ crons = ["* * * * *"]
 
 [[kv_namespaces]]
 binding = "SUBS"
-id = "REMPLACER_PAR_ID_KV"
+id = "b6fc71ac609b4ae39421b4dc0cb7a0cf"
 
 [vars]
 VAPID_PUBLIC = "BE38k0Fx844BmNx7LwoKgPWKkcLAQ81PVqHcJLS6a3w7wLVt4z5pfKZqSJ322vC2Cw6DHp9QemQkXfPxtCXW4VY"

@@ -28,7 +28,7 @@ Calendrier personnel pour musulmans, gratuit et accessible. Organiser la journé
 - Lancer : `npx expo start --lan`, puis scanner le QR code avec Expo Go (même compte Expo sur le PC et l'iPhone).
 
 ## État
-_Mis à jour le 7 décembre 2026._
+_Mis à jour le 11 décembre 2026._
 
 - Fait :
   - Vue jour : prières en blocs colorés, ligne « maintenant », compte à rebours jusqu'à la prochaine prière, navigation jour par jour, mode sombre.
@@ -47,6 +47,13 @@ _Mis à jour le 7 décembre 2026._
   - 22 tests automatiques (navigation semaine/mois, couleurs, récurrence, ancrage aux prières, rappels, horaires Mawaqit et calculés, lecture du lien et de la page Mawaqit, validation).
 - Publication sans PC (11 déc.) : EAS Update gratuit, projet @tiopm/nour-planner, branche `main`, runtimeVersion `exposdk:58.0.0` (policy sdkVersion, obligatoire pour Expo Go). S'ouvre dans Expo Go connecté au même compte Expo. Republier après chaque changement : `npx eas-cli update --branch main --platform ios --environment production --message "..."`.
 - Code (11 déc.) : dans Documents\NourPlanner, dépôt git sur la branche `main`. Dépôt GitHub privé : https://github.com/monkrbor/nour-planner (envoyer avec `git push`).
+- Web-app (11 déc.), solution principale, sans Expo Go : https://nour-planner.nour-planner.workers.dev (Cloudflare Workers, offre gratuite, compte Cloudflare de l'utilisateur).
+  - Installable sur l'écran d'accueil (`public/manifest.json`, icônes) ; marche hors connexion (`public/sw.js` : réseau d'abord, sinon copie gardée).
+  - Rappels : l'app envoie au serveur la liste des rappels des 30 prochains jours (`src/notifications.web.ts` → `/api/sync`), le serveur (`server/worker.ts`) vérifie chaque minute et envoie les notifications Web Push (`server/webpush.ts`, chiffrement + VAPID sans dépendance, testés dans `server/server.test.ts`). Bouton « Activer » (l'iPhone n'autorise qu'après un appui), « Tester » = push immédiat.
+  - Sur iPhone, les notifications ne marchent que si l'app est ouverte depuis l'icône de l'écran d'accueil (iOS 16.4+), avec internet au moment du rappel.
+  - Stockage serveur : une clé KV `devices` (20 appareils max). Clé VAPID publique dans `wrangler.toml` et `src/notifications.web.ts` ; clé privée = secret Cloudflare `VAPID_PRIVATE_JWK` (copie locale dans `.dev.vars`, ignoré par git). Si la clé privée change, chaque appareil doit réactiver les notifications.
+  - Ville sur le web : Open-Meteo (recherche) et BigDataCloud (nom du lieu GPS), gratuits sans clé.
+  - Mettre en ligne après un changement : `npx expo export -p web` puis `npx wrangler deploy`. Tester en local : `npx wrangler dev --test-scheduled`.
 - En cours : tester sur l'iPhone les animations, les vibrations, les vues et les couleurs (vérifiées seulement dans le navigateur), le lien Mawaqit de sa mosquée, la recherche de ville et la position (impossible à tester en version web) ; vérifier qu'un vrai rappel d'événement sonne (le bouton « Tester » fonctionne, vérifié le 7 déc.).
   - 7 déc. : rappel de 10 h non reçu → l'iPhone tournait sur une ancienne version cassée, sans le code des rappels.
   - 7 déc. : rappel de 10 h 50 non reçu → cause probable : l'événement n'avait que « 10 min avant » (10 h 40), déjà passé au moment de la création. Corrigé par les rappels par défaut + l'affichage du prochain rappel. Les anciens événements gardent leurs rappels d'avant.
@@ -57,7 +64,6 @@ _Mis à jour le 7 décembre 2026._
   - Sonnerie adhan / sonnerie en mode silencieux (impossible gratuitement sur iPhone, voir Décisions).
   - Choisir une date lointaine directement dans le formulaire (aujourd'hui : naviguer jusqu'au jour avant « + ») ; dates cochées au-delà de 4 semaines ; date de fin d'une répétition.
   - Reprogrammer les rappels en arrière-plan (aujourd'hui : seulement quand l'app est ouverte).
-  - Publier la web-app gratuite à ajouter à l'écran d'accueil de l'iPhone.
 - Décisions :
   - Expo, design crème et vert.
   - 100 % gratuit : on développe avec Expo Go, puis on publie une web-app (pas de compte Apple Developer à 99 $/an pour l'instant).
@@ -66,5 +72,6 @@ _Mis à jour le 7 décembre 2026._
   - Vue semaine en liste plutôt qu'en grille de 7 colonnes : illisible sur un écran de téléphone.
   - Démarrage sans données de démo : le calendrier ne contient que ce que l'utilisateur crée.
 - Problèmes ouverts :
-  - Sur la version web ouverte dans Safari sur l'iPhone : erreur « Cannot find single active touch », les boutons ne répondent pas. Expo Go fonctionne.
+  - 11 déc. : Mawaqit chiffre maintenant les horaires de sa page (bloc `screen-payload`, plus de `confData`). La lecture échoue partout (Expo Go et web) ; on ne contourne pas leur protection. Les calendriers déjà enregistrés restent ; sinon ville ou GPS.
+  - Erreur « Cannot find single active touch » dans Safari : message de react-native-web en mode développement seulement (`__DEV__`), qui affichait l'écran d'erreur et bloquait les boutons. Absent de la version publiée ; à confirmer sur l'iPhone.
   - Si on supprime Expo Go ou ses données, les événements sont perdus (pas de compte ni de sauvegarde en ligne).

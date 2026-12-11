@@ -46,7 +46,7 @@ _Mis à jour le 7 décembre 2026._
   - Rappels par défaut d'un nouvel événement : 10 min avant + à l'heure exacte.
   - 22 tests automatiques (navigation semaine/mois, couleurs, récurrence, ancrage aux prières, rappels, horaires Mawaqit et calculés, lecture du lien et de la page Mawaqit, validation).
 - Publication sans PC (11 déc.) : EAS Update gratuit, projet @tiopm/nour-planner, branche `main`, runtimeVersion `exposdk:58.0.0` (policy sdkVersion, obligatoire pour Expo Go). S'ouvre dans Expo Go connecté au même compte Expo. Republier après chaque changement : `npx eas-cli update --branch main --platform ios --environment production --message "..."`.
-- Code (11 déc.) : dans Documents\NourPlanner, dépôt git sur la branche `main`. Le dépôt GitHub privé reste à brancher.
+- Code (11 déc.) : dans Documents\NourPlanner, dépôt git sur la branche `main`. Dépôt GitHub privé : https://github.com/monkrbor/nour-planner (envoyer avec `git push`).
 - En cours : tester sur l'iPhone les animations, les vibrations, les vues et les couleurs (vérifiées seulement dans le navigateur), le lien Mawaqit de sa mosquée, la recherche de ville et la position (impossible à tester en version web) ; vérifier qu'un vrai rappel d'événement sonne (le bouton « Tester » fonctionne, vérifié le 7 déc.).
   - 7 déc. : rappel de 10 h non reçu → l'iPhone tournait sur une ancienne version cassée, sans le code des rappels.
   - 7 déc. : rappel de 10 h 50 non reçu → cause probable : l'événement n'avait que « 10 min avant » (10 h 40), déjà passé au moment de la création. Corrigé par les rappels par défaut + l'affichage du prochain rappel. Les anciens événements gardent leurs rappels d'avant.

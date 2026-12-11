@@ -1,6 +1,6 @@
 import * as Location from 'expo-location';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Pressable } from '../ui/motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -19,6 +19,14 @@ type Props = {
 
 /** Nom « Ville, Pays » et méthode de calcul d'après le pays du point trouvé. */
 async function place(lat: number, lng: number, typed?: string): Promise<MosqueSettings> {
+  if (Platform.OS === 'web') {
+    // expo-location ne sait pas trouver le nom d'un lieu dans un navigateur : service gratuit sans clé.
+    const r = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=fr`)
+      .then((x) => x.json())
+      .catch(() => null);
+    const name = [r?.city || r?.locality || typed, r?.countryName].filter(Boolean).join(', ') || 'Ma position';
+    return { name, lat, lng, method: methodForCountry(r?.countryCode) };
+  }
   const [p] = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng }).catch(() => []);
   const name = [p?.city ?? typed, p?.country].filter(Boolean).join(', ') || 'Ma position';
   return { name, lat, lng, method: methodForCountry(p?.isoCountryCode) };
@@ -60,6 +68,18 @@ export default function MosqueScreen({ value, date, onSave, onClose }: Props) {
     run('Recherche de la ville…', async () => {
       const typed = city.trim();
       if (!typed) throw new Error('Écris le nom de ta ville.');
+      if (Platform.OS === 'web') {
+        // Recherche de ville gratuite et sans clé (Open-Meteo) : expo-location ne la fait pas dans un navigateur.
+        const q = encodeURIComponent(typed.split(',')[0].trim());
+        const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=1&language=fr&name=${q}`)
+          .then((x) => x.json())
+          .catch(() => {
+            throw new Error('Recherche impossible. Vérifie ta connexion.');
+          });
+        const c = r?.results?.[0];
+        if (!c) throw new Error("Ville introuvable. Vérifie l'orthographe.");
+        return { name: [c.name, c.country].filter(Boolean).join(', '), lat: c.latitude, lng: c.longitude, method: methodForCountry(c.country_code) };
+      }
       const results = await Location.geocodeAsync(typed).catch(() => {
         throw new Error('Recherche impossible. Vérifie ta connexion.');
       });

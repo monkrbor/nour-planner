@@ -3,6 +3,7 @@
  * L'API Mawaqit demande une autorisation (401) : on lit seulement ce que la page affiche à tout visiteur.
  * shortcut: dépend de la structure de la page (variable `confData`) ; si Mawaqit la change, on garde les horaires déjà enregistrés.
  */
+import { Platform } from 'react-native';
 
 /** Une ligne par jour : [fajr, lever du soleil, dhuhr, asr, maghrib, isha]. */
 export type MawaqitCalendar = Record<string, string[]>[];
@@ -64,7 +65,8 @@ export function parseMosquePage(html: string, slug: string): MawaqitMosque | nul
 export async function fetchMosque(slug: string): Promise<MawaqitMosque> {
   let res: Response;
   try {
-    res = await fetch(`https://mawaqit.net/fr/${encodeURIComponent(slug)}`);
+    // Le navigateur refuse de lire mawaqit.net directement (CORS) : la web-app passe par notre serveur.
+    res = await fetch(Platform.OS === 'web' ? `/api/mawaqit/${encodeURIComponent(slug)}` : `https://mawaqit.net/fr/${encodeURIComponent(slug)}`);
   } catch {
     throw new Error('Pas de connexion à Mawaqit. Vérifie ton Internet.');
   }

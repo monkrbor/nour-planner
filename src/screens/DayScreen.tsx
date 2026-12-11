@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Animated, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { haptic, Pressable, reduceMotion, spring } from '../ui/motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -8,7 +8,7 @@ import { fetchMosque } from '../data/mawaqit';
 import type { Draft } from '../domain/draft';
 import { computeTimes } from '../domain/prayerCalc';
 import { upcomingReminders, type Reminder } from '../domain/reminders';
-import { scheduleReminders, testReminder } from '../notifications';
+import { enableNotifications, scheduleReminders, testReminder, type ScheduleResult } from '../notifications';
 import EventForm, { type Scope } from './EventForm';
 import MosqueScreen from './MosqueScreen';
 import CalendarViews, { type ViewId } from './CalendarViews';
@@ -51,7 +51,7 @@ export default function DayScreen() {
   const [form, setForm] = useState<{ event?: CalendarEvent; date: ISODate; prayer?: PrayerId } | null>(null);
   const [mosque, updateMosque] = useMosque();
   const [mosqueOpen, setMosqueOpen] = useState(false);
-  const [scheduled, setScheduled] = useState<number | false | null>(null);
+  const [scheduled, setScheduled] = useState<ScheduleResult>(null);
   const [nextReminder, setNextReminder] = useState<Reminder | null>(null);
   const [testMsg, setTestMsg] = useState<string | null>(null);
   const [now, setNow] = useState(nowMinutes);
@@ -103,11 +103,12 @@ export default function DayScreen() {
       .catch((e) => console.warn('Mise à jour Mawaqit impossible', e));
   }, [mosque?.slug, mosque?.fetchedMonth, today]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Reprogramme les rappels des 7 prochains jours à chaque changement.
-  // shortcut: fenêtre recalculée seulement quand l'app est ouverte ; ajouter une tâche de fond avant la publication.
+  // Reprogramme les rappels à chaque changement : 7 jours sur téléphone (iOS en garde 64), 30 jours sur le web (le serveur n'a pas de limite).
+  // shortcut: fenêtre recalculée seulement quand l'app est ouverte ; il faut l'ouvrir au moins une fois par fenêtre.
   useEffect(() => {
     if (!events || !mosque) return;
-    const list = upcomingReminders(events, new Date(), 7, (d) => computeTimes(mosque, d));
+    const web = Platform.OS === 'web';
+    const list = upcomingReminders(events, new Date(), web ? 30 : 7, (d) => computeTimes(mosque, d), web ? 1000 : undefined);
     setNextReminder(list[0] ?? null);
     setTestMsg(null);
     scheduleReminders(list).then(setScheduled);
@@ -249,8 +250,27 @@ export default function DayScreen() {
         </View>
         {scheduled === false && (
           <Text style={s.notifOff} accessibilityRole="alert">
-            Notifications désactivées : active-les dans Réglages → Expo Go pour recevoir tes rappels.
+            {Platform.OS === 'web'
+              ? 'Notifications refusées : autorise-les dans Réglages → Notifications → Nour Planner.'
+              : 'Notifications désactivées : active-les dans Réglages → Expo Go pour recevoir tes rappels.'}
           </Text>
+        )}
+        {scheduled === 'install' && (
+          <Text style={s.notifOff}>
+            Pour recevoir tes rappels sur iPhone : touche Partager → « Sur l'écran d'accueil », puis ouvre Nour Planner depuis son icône.
+          </Text>
+        )}
+        {scheduled === 'ask' && (
+          <View style={s.reminderRow}>
+            <Text style={s.mosqueText}>Rappels désactivés sur cet appareil</Text>
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={10}
+              onPress={() => enableNotifications().then(setScheduled)}
+            >
+              <Text style={s.mosqueEdit}>Activer</Text>
+            </Pressable>
+          </View>
         )}
         {typeof scheduled === 'number' && (
           <View style={s.reminderRow}>
@@ -268,7 +288,13 @@ export default function DayScreen() {
               hitSlop={10}
               onPress={() =>
                 testReminder().then((ok) =>
-                  setTestMsg(ok ? 'Test envoyé : notification dans 10 s (sonnerie activée)' : 'Notifications refusées'),
+                  setTestMsg(
+                    ok
+                      ? Platform.OS === 'web'
+                        ? 'Test envoyé : notification dans quelques secondes'
+                        : 'Test envoyé : notification dans 10 s (sonnerie activée)'
+                      : 'Test impossible : vérifie ta connexion et les notifications',
+                  ),
                 )
               }
             >

@@ -12,8 +12,11 @@ Notifications.setNotificationHandler({
   }),
 });
 
+/** Nombre programmé, false = refusé, null = erreur ; sur le web : 'ask' = à activer d'un appui, 'install' = ajouter à l'écran d'accueil. */
+export type ScheduleResult = number | false | null | 'ask' | 'install';
+
 const CHANNEL = 'rappels';
-let queue: Promise<number | false | null> = Promise.resolve(null);
+let queue: Promise<ScheduleResult> = Promise.resolve(null);
 
 /** Demande l'autorisation (une seule fois à l'écran) et prépare le canal Android. */
 async function ready(): Promise<boolean> {
@@ -33,7 +36,7 @@ async function ready(): Promise<boolean> {
  * Renvoie le nombre programmé, false si l'utilisateur a refusé les notifications, null sur le web ou en cas d'erreur.
  * shortcut: son système par défaut, pas d'adhan ni de sonnerie en mode silencieux ; il faut un build natif (voir ARCHITECTURE §4).
  */
-export function scheduleReminders(list: Reminder[]): Promise<number | false | null> {
+export function scheduleReminders(list: Reminder[]): Promise<ScheduleResult> {
   // En file : deux reprogrammations rapprochées ne doivent pas se mélanger.
   queue = queue.then(async () => {
     if (Platform.OS === 'web') return null;
@@ -52,6 +55,11 @@ export function scheduleReminders(list: Reminder[]): Promise<number | false | nu
     return null;
   });
   return queue;
+}
+
+/** Web seulement (voir notifications.web.ts) : sur téléphone l'autorisation est demandée au premier rappel. */
+export async function enableNotifications(): Promise<ScheduleResult> {
+  return null;
 }
 
 /** Notification d'essai dans 10 secondes, pour vérifier autorisation et son. */

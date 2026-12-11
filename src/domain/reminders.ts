@@ -18,6 +18,7 @@ export function upcomingReminders(
   now: Date,
   days: number,
   timesFor: (date: ISODate) => PrayerTimes,
+  max = MAX_SCHEDULED,
 ): Reminder[] {
   const out: Reminder[] = [];
   for (let i = 0; i < days; i++) {
@@ -36,5 +37,5 @@ export function upcomingReminders(
       }
     }
   }
-  return out.sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, MAX_SCHEDULED);
+  return out.sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, max);
 }

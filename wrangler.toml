@@ -1,0 +1,22 @@
+# Serveur gratuit Cloudflare : web-app (dist/) + rappels push. Mise en ligne : voir NOTES.md.
+name = "nour-planner"
+main = "server/worker.ts"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+[triggers]
+crons = ["* * * * *"]
+
+[[kv_namespaces]]
+binding = "SUBS"
+id = "REMPLACER_PAR_ID_KV"
+
+[vars]
+VAPID_PUBLIC = "BE38k0Fx844BmNx7LwoKgPWKkcLAQ81PVqHcJLS6a3w7wLVt4z5pfKZqSJ322vC2Cw6DHp9QemQkXfPxtCXW4VY"
+VAPID_SUBJECT = "https://github.com/monkrbor/nour-planner"
+# VAPID_PRIVATE_JWK : secret (wrangler secret put), jamais dans git.

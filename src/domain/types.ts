@@ -7,7 +7,7 @@ export const PRAYER_LABELS: Record<PrayerId, string> = {
   dhuhr: 'Dhuhr',
   asr: 'Asr',
   maghrib: 'Maghreb',
-  isha: 'Aïcha',
+  isha: 'Ichaa',
 };
 
 /** Date locale au format YYYY-MM-DD. */

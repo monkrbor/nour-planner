@@ -100,7 +100,7 @@ describe('ancrage aux prières', () => {
     };
     const summer = { ...times, isha: '23:40' };
     expect(occurrencesForDay([ev], MON, times)[0].startMin).toBe(hhmmToMin('18:55'));
-    // Aïcha tardive : borné pour rester dans la journée (23:30 – 00:00).
+    // Ichaa tardive : borné pour rester dans la journée (23:30 – 00:00).
     const [o] = occurrencesForDay([ev], MON, summer);
     expect([minToHHmm(o.startMin), o.endMin]).toEqual(['23:30', 1440]);
   });

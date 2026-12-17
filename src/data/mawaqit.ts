@@ -73,6 +73,6 @@ export async function fetchMosque(slug: string): Promise<MawaqitMosque> {
   if (res.status === 404) throw new Error('Mosquée introuvable sur Mawaqit. Vérifie le lien.');
   if (!res.ok) throw new Error(`Mawaqit ne répond pas (erreur ${res.status}). Réessaie plus tard.`);
   const mosque = parseMosquePage(await res.text(), slug);
-  if (!mosque) throw new Error("Impossible de lire les horaires sur cette page. Est-ce bien la page d'une mosquée ?");
+  if (!mosque) throw new Error("L'app ne peut plus lire les horaires de Mawaqit. Tes horaires actuels ne changent pas. Sinon, choisis ta ville ou ta position.");
   return mosque;
 }

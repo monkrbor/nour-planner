@@ -8,7 +8,7 @@ export const DEFAULT_PRAYER_BLOCK_MIN = 20;
 /**
  * Heure de début réelle d'un événement ce jour-là.
  * « après le Maghreb » → fin du bloc Maghreb + décalage.
- * « avant l'Aïcha »    → se termine `offsetMin` minutes avant l'Aïcha.
+ * « avant l'Ichaa »    → se termine `offsetMin` minutes avant l'Ichaa.
  */
 export function resolveStartMin(
   timing: EventTiming,
@@ -23,7 +23,7 @@ export function resolveStartMin(
     : p - timing.offsetMin - durationMin;
 }
 
-/** « Après le Maghreb », « Avant l'Aïcha » ; null pour une heure fixe. */
+/** « Après le Maghreb », « Avant l'Ichaa » ; null pour une heure fixe. */
 export function timingLabel(t: EventTiming): string | null {
   if (t.type === 'fixed') return null;
   const p = PRAYER_LABELS[t.prayer];
@@ -45,7 +45,7 @@ export function occurrencesForDay(
     const o = hit.override ?? {};
     const timing = o.timing ?? ev.timing;
     const durationMin = o.durationMin ?? ev.durationMin;
-    // Bornée à la journée (ex. « après l'Aïcha » en été) : l'événement reste visible ce jour-là.
+    // Bornée à la journée (ex. « après l'Ichaa » en été) : l'événement reste visible ce jour-là.
     // shortcut: les événements qui passent minuit seront gérés avec les vues multi-jours.
     const raw = resolveStartMin(timing, durationMin, prayers, prayerBlockMin);
     const startMin = Math.min(Math.max(0, raw), 1440 - Math.min(durationMin, 1440));

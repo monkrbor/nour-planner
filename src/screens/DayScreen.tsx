@@ -4,6 +4,7 @@ import { haptic, Pressable, reduceMotion, spring } from '../ui/motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { newId, useEvents, useMosque } from '../data/eventsStore';
+import { parseImport } from '../data/importEvents';
 import { fetchMosque } from '../data/mawaqit';
 import type { Draft } from '../domain/draft';
 import { computeTimes } from '../domain/prayerCalc';
@@ -54,6 +55,7 @@ export default function DayScreen() {
   const [scheduled, setScheduled] = useState<ScheduleResult>(null);
   const [nextReminder, setNextReminder] = useState<Reminder | null>(null);
   const [testMsg, setTestMsg] = useState<string | null>(null);
+  const [importMsg, setImportMsg] = useState<string | null>(null);
   const [now, setNow] = useState(nowMinutes);
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
 
@@ -79,6 +81,20 @@ export default function DayScreen() {
     if (nextView !== view) haptic.select();
     setView(nextView);
     setDate(nextDate);
+  }
+
+  // Web : reprend les événements copiés depuis l'ancienne version (Expo Go).
+  async function importCopied() {
+    try {
+      const text = await navigator.clipboard.readText().catch(() => window.prompt('Colle ici tes événements copiés :') ?? '');
+      const data = parseImport(text);
+      updateEvents((prev) => [...prev, ...data.events.filter((e) => !prev.some((p) => p.id === e.id))]);
+      if (data.mosque) updateMosque((m) => (m.configured ? m : data.mosque!));
+      haptic.success();
+      setImportMsg(`${data.events.length} événement(s) récupéré(s)`);
+    } catch (e) {
+      setImportMsg(e instanceof Error ? e.message : 'Import impossible. Réessaie.');
+    }
   }
 
   const today = toISODate(new Date());
@@ -248,6 +264,16 @@ export default function DayScreen() {
             </Text>
           )}
         </View>
+        {Platform.OS === 'web' && (events?.length === 0 || importMsg) && (
+          <View style={s.reminderRow}>
+            <Text style={s.mosqueText} accessibilityLiveRegion="polite">{importMsg ?? "Événements copiés depuis l'ancienne version ?"}</Text>
+            {events?.length === 0 && (
+              <Pressable accessibilityRole="button" accessibilityLabel="Coller mes événements" hitSlop={10} onPress={importCopied}>
+                <Text style={s.mosqueEdit}>Coller</Text>
+              </Pressable>
+            )}
+          </View>
+        )}
         {scheduled === false && (
           <Text style={s.notifOff} accessibilityRole="alert">
             {Platform.OS === 'web'

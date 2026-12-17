@@ -28,7 +28,7 @@ Calendrier personnel pour musulmans, gratuit et accessible. Organiser la journé
 - Lancer : `npx expo start --lan`, puis scanner le QR code avec Expo Go (même compte Expo sur le PC et l'iPhone).
 
 ## État
-_Mis à jour le 11 décembre 2026._
+_Mis à jour le 17 décembre 2026._
 
 - Fait :
   - Vue jour : prières en blocs colorés, ligne « maintenant », compte à rebours jusqu'à la prochaine prière, navigation jour par jour, mode sombre.
@@ -74,4 +74,5 @@ _Mis à jour le 11 décembre 2026._
 - Problèmes ouverts :
   - 11 déc. : Mawaqit chiffre maintenant les horaires de sa page (bloc `screen-payload`, plus de `confData`). La lecture échoue partout (Expo Go et web) ; on ne contourne pas leur protection. Les calendriers déjà enregistrés restent ; sinon ville ou GPS.
   - Erreur « Cannot find single active touch » dans Safari : message de react-native-web en mode développement seulement (`__DEV__`), qui affichait l'écran d'erreur et bloquait les boutons. Absent de la version publiée ; à confirmer sur l'iPhone.
+  - 17 déc. : les événements créés dans Expo Go avant le 11 déc. sont rangés sous l'ancien identifiant `@anonymous/nour-planner-…` (`eas init` l'a changé en `@tiopm/nour-planner`), donc invisibles dans la version publiée et dans la web-app. Récupération : version temporaire sans `projectId` ni `owner`, lancée depuis le PC, qui copie les événements ; bouton « Coller » de la web-app quand elle est vide (`src/data/importEvents.ts`). Ne pas supprimer Expo Go avant. Une fois la récupération faite, ce bouton et ce fichier peuvent être supprimés.
   - Si on supprime Expo Go ou ses données, les événements sont perdus (pas de compte ni de sauvegarde en ligne).

@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Animated, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, PanResponder, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { haptic, Pressable, reduceMotion, spring } from '../ui/motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { newId, useEvents, useMosque } from '../data/eventsStore';
+import { newId, useDone, useEvents, useIslamicAsked, useMosque } from '../data/eventsStore';
+import { linkUrl, linkWith, useSync } from '../data/sync';
+import { streak, toggleDone } from '../domain/done';
+import { hijriLabel, ISLAMIC_IDS, islamicEvents } from '../domain/hijri';
 import { parseImport } from '../data/importEvents';
 import { fetchMosque } from '../data/mawaqit';
 import type { Draft } from '../domain/draft';
@@ -21,7 +24,7 @@ import {
   spokenTime, startOfWeek, toISODate,
 } from '../domain/dates';
 import { nextPrayer } from '../domain/prayers';
-import { deleteOccurrence, editOccurrence } from '../domain/recurrence';
+import { deleteOccurrence, editOccurrence, occurrenceOn } from '../domain/recurrence';
 import {
   PRAYER_LABELS, PRAYER_ORDER, type CalendarEvent, type ISODate, type PrayerId,
 } from '../domain/types';
@@ -60,6 +63,36 @@ export default function DayScreen() {
   const [importMsg, setImportMsg] = useState<string | null>(null);
   const [inCalendar, setInCalendar] = useState(calendarAdded);
   const [now, setNow] = useState(nowMinutes);
+  const [done, updateDone] = useDone();
+  const [islamicAsked, setIslamicAsked] = useIslamicAsked();
+  const [linkMsg, setLinkMsg] = useState<string | null>(null);
+
+  // Web : sauvegarde sur le serveur et synchro avec les appareils liés.
+  const synced = useMemo(() => (events && done && mosque ? { events, done, mosque } : null), [events, done, mosque]);
+  useSync(synced, (d) => {
+    updateEvents(() => d.events);
+    updateDone(() => d.done);
+    updateMosque(() => d.mosque);
+  });
+
+  async function shareLink() {
+    const url = linkUrl();
+    try {
+      if (navigator.share) await navigator.share({ title: 'Nour Planner', text: 'Lien de mes appareils (ne le partage avec personne)', url });
+      else {
+        await navigator.clipboard.writeText(url);
+        setLinkMsg("Lien copié. Sur l'autre appareil, touche « Coller un lien ».");
+      }
+    } catch {
+      // Partage annulé.
+    }
+  }
+
+  async function pasteLink() {
+    const text = await navigator.clipboard.readText().catch(() => window.prompt("Colle ici le lien de l'autre appareil :") ?? '');
+    if (!linkWith(text)) return setLinkMsg("Ce n'est pas un lien Nour Planner. Recopie-le, puis réessaie.");
+    window.location.reload();
+  }
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
 
   // Le contenu arrive du côté où l'on va (‹ depuis la gauche, › depuis la droite), en fondu sinon.
@@ -170,6 +203,28 @@ export default function DayScreen() {
   );
 
   const upcoming = prayers && isToday ? nextPrayer(prayers, now) : null;
+  const hijri = view === 'jour' ? hijriLabel(date) : null;
+  const canCheck = date <= today && !!done;
+  const isDone = (id: string) => !!done?.[date]?.includes(id);
+  const toggle = (id: string) => {
+    haptic.select();
+    updateDone((d) => toggleDone(d, date, id, today));
+  };
+  const seriesOf = (id: string, occurs: (d: ISODate) => boolean) => (done ? streak(done, id, today, occurs) : 0);
+
+  // Glisser à gauche ou à droite : période suivante ou précédente.
+  const moveRef = useRef((_n: number) => {});
+  const swipe = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponderCapture: (_, g) => Math.abs(g.dx) > 24 && Math.abs(g.dx) > 2 * Math.abs(g.dy),
+        onPanResponderRelease: (_, g) => {
+          if (Math.abs(g.dx) > 60) moveRef.current(g.dx < 0 ? 1 : -1);
+        },
+      }),
+    [],
+  );
+  moveRef.current = move;
 
   function save(draft: Draft, scope: Scope) {
     const id = form?.event?.id;
@@ -235,6 +290,7 @@ export default function DayScreen() {
               <Text style={s.dateTitle} accessibilityRole="header" accessibilityLabel={formatLongDate(date)}>
                 <Text style={s.weekday}>{capitalize(formatLongDate(date).split(' ')[0])}{'\n'}</Text>
                 {formatLongDate(date).split(' ').slice(1).join(' ')}
+                {hijri && <Text style={s.hijri}>{'\n'}{hijri}</Text>}
               </Text>
             ) : (
               <Text style={s.dateTitle} accessibilityRole="header">{periodTitle}</Text>
@@ -276,6 +332,41 @@ export default function DayScreen() {
                 <Text style={s.mosqueEdit}>Coller</Text>
               </Pressable>
             )}
+          </View>
+        )}
+        {Platform.OS === 'web' && events && (
+          <View style={s.reminderRow}>
+            <Text style={s.mosqueText} accessibilityLiveRegion="polite">{linkMsg ?? 'Sauvegarde automatique · Autre appareil :'}</Text>
+            <View style={s.actions}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Partager le lien de mes appareils" hitSlop={10} onPress={shareLink}>
+                <Text style={s.mosqueEdit}>Partager</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="Coller le lien d'un autre appareil" hitSlop={10} onPress={pasteLink}>
+                <Text style={s.mosqueEdit}>Coller un lien</Text>
+              </Pressable>
+            </View>
+          </View>
+        )}
+        {islamicAsked === false && events && !events.some((e) => ISLAMIC_IDS.includes(e.id)) && (
+          <View style={s.reminderRow}>
+            <Text style={s.mosqueText}>Rappels Ramadan (suhour, iftar) et Jumu'a</Text>
+            <View style={s.actions}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Ajouter les rappels Ramadan et Jumu'a"
+                hitSlop={10}
+                onPress={() => {
+                  updateEvents((evs) => [...evs, ...islamicEvents(today).filter((e) => !evs.some((x) => x.id === e.id))]);
+                  setIslamicAsked(() => true);
+                  haptic.success();
+                }}
+              >
+                <Text style={s.mosqueEdit}>Ajouter</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="Ne pas ajouter" hitSlop={10} onPress={() => setIslamicAsked(() => true)}>
+                <Text style={s.mosqueEdit}>Non</Text>
+              </Pressable>
+            </View>
           </View>
         )}
         {!inCalendar && (
@@ -351,6 +442,7 @@ export default function DayScreen() {
       </View>
 
       <Animated.View
+        {...swipe.panHandlers}
         style={{
           flex: 1,
           opacity: enter.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }),
@@ -409,8 +501,17 @@ export default function DayScreen() {
                 >
                   <Text style={[s.prayerName, { color: c.text }]} numberOfLines={1}>
                     {PRAYER_LABELS[id]}
+                    {(() => {
+                      const n = seriesOf(`prayer:${id}`, () => true);
+                      return n > 1 ? <Text style={s.series}>{`  ${n} j de suite`}</Text> : null;
+                    })()}
                   </Text>
-                  <Text style={[s.prayerTime, { color: c.text }]}>{prayers[id]}</Text>
+                  <View style={s.actions}>
+                    <Text style={[s.prayerTime, { color: c.text }]}>{prayers[id]}</Text>
+                    {canCheck && (
+                      <Check on={isDone(`prayer:${id}`)} color={c.edge} label={`${PRAYER_LABELS[id]} faite`} onPress={() => toggle(`prayer:${id}`)} s={s} />
+                    )}
+                  </View>
                 </Pressable>
               );
             })}
@@ -424,6 +525,8 @@ export default function DayScreen() {
             const anchor = timingLabel(o.timing);
             const time = `${minToHHmm(o.startMin)} – ${minToHHmm(o.endMin)}`;
             const widthPct = 100 / o.columns;
+            const ev = events?.find((e) => e.id === o.eventId);
+            const series = o.isRecurring && ev ? seriesOf(o.eventId, (d) => !!occurrenceOn(ev, d)) : 0;
             return (
               <Pressable
                 key={`${o.eventId}-${o.date}`}
@@ -457,12 +560,18 @@ export default function DayScreen() {
                   )}
                   {!compact && (o.isRecurring || o.reminders.length > 0) && (
                     <Text style={s.eventBadges} numberOfLines={1}>
+                      {series > 1 ? `✓ ${series} fois de suite   ` : ''}
                       {o.isRecurring ? '↻ Récurrent' : ''}
                       {o.isRecurring && o.reminders.length ? '   ' : ''}
                       {o.reminders.length
                         ? `◷ ${o.reminders.map((m) => (m === 0 ? "à l'heure" : `${m} min avant`)).join(', ')}`
                         : ''}
                     </Text>
+                  )}
+                  {canCheck && (
+                    <View style={s.eventCheck}>
+                      <Check on={isDone(o.eventId)} color={o.color ? theme.event[o.color].edge : theme.primary} label={`${o.title} fait`} onPress={() => toggle(o.eventId)} s={s} />
+                    </View>
                   )}
                 </View>
               </Pressable>
@@ -513,6 +622,21 @@ export default function DayScreen() {
         <EventForm event={form.event} date={form.date} prayer={form.prayer} onSave={save} onDelete={remove} onClose={() => setForm(null)} />
       )}
     </View>
+  );
+}
+
+function Check({ on, color, label, onPress, s }: { on: boolean; color: string; label: string; onPress: () => void; s: ReturnType<typeof makeStyles> }) {
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      aria-checked={on}
+      accessibilityLabel={label}
+      hitSlop={10}
+      onPress={onPress}
+      style={[s.check, { borderColor: color }, on && { backgroundColor: color }]}
+    >
+      <Text style={s.checkMark}>{on ? '✓' : ''}</Text>
+    </Pressable>
   );
 }
 
@@ -606,7 +730,13 @@ const makeStyles = (t: Theme) =>
       shadowOffset: { width: 0, height: 1 },
       elevation: t.dark ? 0 : 1,
     },
-    eventTitle: { fontFamily: fonts.bold, fontSize: 16, color: t.text },
+    eventTitle: { fontFamily: fonts.bold, fontSize: 16, color: t.text, paddingRight: 26 },
+    eventCheck: { position: 'absolute', top: 8, right: 8 },
+    check: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginLeft: 10 },
+    checkMark: { fontFamily: fonts.bold, fontSize: 13, lineHeight: 16, color: t.onPrimary },
+    series: { fontFamily: fonts.regular, fontSize: 13 },
+    hijri: { fontFamily: fonts.regular, fontSize: 14, color: t.textMuted },
+    actions: { flexDirection: 'row', alignItems: 'center', gap: 16 },
     eventMeta: { fontFamily: fonts.regular, fontSize: 14, color: t.textMuted, marginTop: 2 },
     eventBadges: { fontFamily: fonts.regular, fontSize: 13, color: t.textMuted, marginTop: 4 },
 

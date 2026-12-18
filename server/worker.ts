@@ -169,6 +169,8 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
       headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'no-store' },
     });
   }
+  const data = /^\/api\/data\/([0-9a-f-]{36})$/.exec(path);
+  if (data) return saved(req, env, `data:${data[1]}`);
   if (req.method !== 'POST') return json(404, { error: 'not found' });
   const body = await readJson(req);
   const sub = cleanSub(body?.sub);
@@ -193,6 +195,33 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     return json(200, { count: reminders.length });
   }
   return json(404, { error: 'not found' });
+}
+
+/**
+ * Sauvegarde d'un appareil ou d'un groupe d'appareils liés : la clé aléatoire fait office de mot de passe.
+ * Le plus récent gagne (champ `at`) ; l'app vérifie elle-même ce qu'elle relit.
+ * shortcut: deux appareils modifiés hors connexion en même temps : le dernier envoyé écrase l'autre ; fusionner par événement si ça gêne.
+ */
+async function saved(req: Request, env: Env, key: string): Promise<Response> {
+  if (req.method === 'GET') {
+    const v = await env.SUBS.get(key);
+    return v ? new Response(v, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }) : json(404, { error: 'rien' });
+  }
+  if (req.method !== 'PUT') return json(404, { error: 'not found' });
+  const text = await req.text();
+  if (text.length > 1_000_000) return json(413, { error: 'trop gros' });
+  let body: any;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return json(400, { error: 'illisible' });
+  }
+  if (!Number.isFinite(body?.at) || !Array.isArray(body.events)) return json(400, { error: 'données invalides' });
+  const old = await env.SUBS.get(key);
+  const oldAt = old ? JSON.parse(old).at : 0;
+  if (oldAt > body.at) return json(409, { at: oldAt });
+  await env.SUBS.put(key, text);
+  return json(200, { at: body.at });
 }
 
 export default {

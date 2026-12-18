@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
 import { DEFAULT_MOSQUE, type MosqueSettings } from '../domain/prayerCalc';
+import type { Done } from '../domain/done';
 import type { CalendarEvent } from '../domain/types';
 
 export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -41,3 +42,6 @@ function useStored<T>(key: string, initial: T) {
 
 export const useEvents = () => useStored<CalendarEvent[]>('nour.events.v1', []);
 export const useMosque = () => useStored<MosqueSettings>('nour.mosque.v1', DEFAULT_MOSQUE);
+export const useDone = () => useStored<Done>('nour.done.v1', {});
+/** Proposition Ramadan et Jumu'a déjà acceptée ou refusée. */
+export const useIslamicAsked = () => useStored<boolean>('nour.islamic.v1', false);

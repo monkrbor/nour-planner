@@ -17,3 +17,15 @@ it('refuse un texte étranger, coupé ou un événement abîmé', () => {
     expect(() => parseImport(bad)).toThrow();
   }
 });
+
+describe('synchro relue du serveur', () => {
+  const { parseSynced } = require('./sync');
+  const ev = { id: 'a', title: 'A', startDate: '2026-12-18', timing: { type: 'fixed', time: '10:00' }, durationMin: 30, recurrence: { kind: 'none' }, reminders: [] };
+  const mosque = { name: 'M', lat: 1, lng: 2, method: 'uoif', configured: true };
+  it('accepte une sauvegarde valide et refuse le reste', () => {
+    expect(parseSynced(JSON.stringify({ events: [ev], done: { '2026-12-18': ['a'] }, mosque, at: 5 }))?.at).toBe(5);
+    expect(parseSynced(JSON.stringify({ events: [ev], done: { x: [1] }, mosque, at: 5 }))).toBeNull();
+    expect(parseSynced(JSON.stringify({ events: [{ id: 1 }], done: {}, mosque, at: 5 }))).toBeNull();
+    expect(parseSynced('pas du json')).toBeNull();
+  });
+});

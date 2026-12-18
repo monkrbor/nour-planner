@@ -222,3 +222,29 @@ test('vues : mois, semaine, couleur', () => {
   };
   expect(occurrencesForDay([ev], '2026-12-07', times)[0].color).toBe('bleu');
 });
+
+describe('fait et régularité', () => {
+  const { toggleDone, streak } = require('./done');
+  test('coche, décoche et compte les jours de suite', () => {
+    let d = toggleDone({ '2020-01-01': ['x'] }, '2026-12-16', 'm', '2026-12-18'); // vieux jour oublié
+    d = toggleDone(d, '2026-12-17', 'm', '2026-12-18');
+    expect(Object.keys(d)).toEqual(['2026-12-16', '2026-12-17']);
+    expect(streak(d, 'm', '2026-12-18', () => true)).toBe(2); // pas encore fait aujourd'hui : la série tient
+    d = toggleDone(d, '2026-12-18', 'm', '2026-12-18');
+    expect(streak(d, 'm', '2026-12-18', () => true)).toBe(3);
+    expect(streak(toggleDone(d, '2026-12-17', 'm', '2026-12-18'), 'm', '2026-12-18', () => true)).toBe(1); // trou : série cassée
+    // Événement du mercredi seulement : les autres jours ne cassent pas la série.
+    const wed = (x: string) => new Date(x + 'T12:00').getDay() === 3;
+    expect(streak({ '2026-12-09': ['w'], '2026-12-16': ['w'] }, 'w', '2026-12-18', wed)).toBe(2);
+  });
+});
+
+describe('calendrier hégirien', () => {
+  const { hijriMonth, ramadanDates, islamicEvents } = require('./hijri');
+  test('Ramadan 1448 et Jumu’a', () => {
+    expect(hijriMonth('2027-02-08')).toBe(9);
+    const r = ramadanDates('2026-12-18', 120);
+    expect([r[0], r[r.length - 1], r.length]).toEqual(['2027-02-08', '2027-03-08', 29]);
+    expect(islamicEvents('2026-12-18').map((e: { id: string }) => e.id)).toEqual(['suhour', 'iftar', 'jumua']);
+  });
+});

@@ -4,22 +4,37 @@ const CACHE = 'nour-planner';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 
-// Réseau d'abord (toujours la dernière version), sinon la copie gardée.
+// Page : réseau d'abord, mais copie gardée après 3 s (réseau faible) ou hors connexion.
+// Autres fichiers (noms avec empreinte, jamais modifiés) : copie gardée d'abord, sinon réseau.
+// shortcut: les anciennes versions restent dans le cache, quelques Mo par mise en ligne ; les purger si ça grossit.
+async function savePage(res) {
+  const cache = await caches.open(CACHE);
+  // Le script de la page d'abord : une page gardée doit toujours avoir son script, même hors connexion.
+  for (const m of (await res.clone().text()).matchAll(/src="(\/_expo\/[^"]+)"/g)) {
+    if (!(await cache.match(m[1]))) await cache.add(m[1]);
+  }
+  await cache.put('/', res);
+}
+
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
-  e.respondWith(
-    fetch(e.request)
-      .then((res) => {
-        if (res.ok) {
-          const copy = res.clone();
-          e.waitUntil(caches.open(CACHE).then((c) => c.put(e.request, copy)));
-        }
-        return res;
-      })
-      .catch(() =>
-        caches.match(e.request).then((hit) => hit || (e.request.mode === 'navigate' ? caches.match('/') : Response.error())),
+  if (e.request.mode !== 'navigate') {
+    e.respondWith(
+      caches.match(e.request).then(
+        (hit) => hit || fetch(e.request).then(async (res) => (res.ok && (await caches.open(CACHE)).put(e.request, res.clone()), res)),
       ),
+    );
+    return;
+  }
+  const net = fetch(e.request);
+  e.waitUntil(net.then((res) => res.ok && savePage(res.clone())).catch(() => {}));
+  e.respondWith(
+    caches.match('/').then((hit) => {
+      if (!hit) return net;
+      const slow = new Promise((ok) => setTimeout(() => ok(hit), 3000));
+      return Promise.race([net.catch(() => hit), slow]);
+    }),
   );
 });
 

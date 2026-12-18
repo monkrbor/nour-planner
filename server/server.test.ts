@@ -1,5 +1,5 @@
 import { b64u, encryptPayload, unb64u, vapidAuth } from './webpush';
-import { cleanReminders, cleanSub, due, upsert } from './worker';
+import { cleanOccurrences, cleanReminders, cleanSub, due, toIcs, upsert } from './worker';
 
 const enc = new TextEncoder();
 const subtle = crypto.subtle;
@@ -74,10 +74,12 @@ describe('serveur', () => {
         { at: 100, title: 'passé', body: '' },
         { at: 200, title: 'A', body: 'x' },
         { at: 400, title: '', body: '' },
+        { at: 500, title: 'x'.repeat(250), body: '' },
       ],
       150,
     );
-    expect(r?.map((x) => x.title)).toEqual(['A', 'B']);
+    expect(r?.map((x) => x.title.slice(0, 3))).toEqual(['A', 'B', 'xxx']);
+    expect(r?.[2].title).toHaveLength(200); // titre long : coupé, le rappel est gardé
     expect(cleanReminders('x', 0)).toBeNull();
   });
 
@@ -88,12 +90,37 @@ describe('serveur', () => {
     expect(due(list, t - 60_000).map((r) => r.title)).toEqual(['minute avant']);
   });
 
-  it('remplace un appareil et oublie le plus ancien au-delà de 20', () => {
-    let s = {};
-    for (let i = 0; i < 21; i++) s = upsert(s, { endpoint: `e${i}`, keys }, [], i);
-    expect(Object.keys(s)).toHaveLength(20);
-    expect(s).not.toHaveProperty('e0');
-    s = upsert(s, { endpoint: 'e5', keys }, [{ at: 1, title: 't', body: '' }], 99);
-    expect(Object.keys(s)).toHaveLength(20);
+  it('remplace un appareil, retire son ancien doublon et refuse un 21e appareil', () => {
+    const sub = (e: string) => ({ endpoint: e, keys });
+    const t = (i: number) => `00000000-0000-0000-0000-${String(i).padStart(12, '0')}`;
+    let s: any = { 'https://old': { sub: sub('https://old'), reminders: [], seen: 0 } };
+    s = upsert(s, t(1), sub('https://old'), [], 1); // ancien appareil (clé = adresse push) devenu jeton
+    expect(Object.keys(s)).toEqual([t(1)]);
+    for (let i = 2; i <= 20; i++) s = upsert(s, t(i), sub(`e${i}`), [], i);
+    expect(upsert(s, t(21), sub('e21'), [], 21)).toBeNull(); // plein : un inconnu ne chasse personne
+    expect(Object.keys(upsert(s, t(5), sub('e5'), [{ at: 1, title: 't', body: '' }], 99)!)).toHaveLength(20);
+    expect(Object.keys(upsert(s, t(5), null, [], 99)!)).toHaveLength(19); // notifications coupées : retiré
+  });
+
+  it('écrit un calendrier que l iPhone sait lire', () => {
+    const occ = cleanOccurrences(
+      [
+        { id: 'ev:2026-12-18', start: Date.UTC(2026, 11, 18, 9), end: Date.UTC(2026, 11, 18, 9, 30), title: 'Muraja3a, révision; ' + 'é'.repeat(60), reminders: [10, 0] },
+        { id: 'vieux', start: 0, end: 1, title: 'passé', reminders: [] },
+        { id: 'abîmé', start: 5, end: 1, title: 'x', reminders: [] },
+      ],
+      Date.UTC(2026, 11, 18),
+    )!;
+    expect(occ.map((o) => o.id)).toEqual(['ev:2026-12-18']);
+    const ics = toIcs(occ, Date.UTC(2026, 11, 18, 8));
+    const lines = ics.split('\r\n');
+    expect(ics.endsWith('END:VCALENDAR\r\n')).toBe(true);
+    for (const l of lines) expect(new TextEncoder().encode(l).length).toBeLessThanOrEqual(75);
+    const unfolded = ics.replace(/\r\n /g, '');
+    expect(unfolded).toContain('DTSTART:20261218T090000Z\r\nDTEND:20261218T093000Z');
+    expect(unfolded).toContain('SUMMARY:Muraja3a\\, révision\\; ');
+    expect(unfolded).toContain('TRIGGER:-PT10M');
+    expect(unfolded).toContain('TRIGGER:PT0S');
+    expect(unfolded).toContain('UID:ev:2026-12-18@nour-planner');
   });
 });

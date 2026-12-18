@@ -39,3 +39,34 @@ export function upcomingReminders(
   }
   return out.sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, max);
 }
+
+/** Occurrence datée, pour le calendrier abonné de l'iPhone. */
+export interface UpcomingOccurrence {
+  id: string;
+  start: Date;
+  end: Date;
+  title: string;
+  reminders: number[];
+}
+
+/** Occurrences des `days` prochains jours (aujourd'hui compris), avec leurs rappels. */
+export function upcomingOccurrences(
+  events: CalendarEvent[],
+  now: Date,
+  days: number,
+  timesFor: (date: ISODate) => PrayerTimes,
+): UpcomingOccurrence[] {
+  const out: UpcomingOccurrence[] = [];
+  for (let i = 0; i < days; i++) {
+    const date = addDays(toISODate(now), i);
+    for (const o of occurrencesForDay(events, date, timesFor(date))) {
+      const at = (min: number) => {
+        const d = parseISODate(date);
+        d.setHours(0, min, 0, 0);
+        return d;
+      };
+      out.push({ id: `${o.eventId}:${date}`, start: at(o.startMin), end: at(o.endMin), title: o.title, reminders: o.reminders });
+    }
+  }
+  return out;
+}

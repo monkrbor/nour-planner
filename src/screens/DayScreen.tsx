@@ -8,8 +8,10 @@ import { parseImport } from '../data/importEvents';
 import { fetchMosque } from '../data/mawaqit';
 import type { Draft } from '../domain/draft';
 import { computeTimes } from '../domain/prayerCalc';
-import { upcomingReminders, type Reminder } from '../domain/reminders';
-import { enableNotifications, scheduleReminders, testReminder, type ScheduleResult } from '../notifications';
+import { upcomingOccurrences, upcomingReminders, type Reminder } from '../domain/reminders';
+import {
+  addToCalendar, calendarAdded, enableNotifications, scheduleReminders, testReminder, type ScheduleResult,
+} from '../notifications';
 import EventForm, { type Scope } from './EventForm';
 import MosqueScreen from './MosqueScreen';
 import CalendarViews, { type ViewId } from './CalendarViews';
@@ -56,6 +58,7 @@ export default function DayScreen() {
   const [nextReminder, setNextReminder] = useState<Reminder | null>(null);
   const [testMsg, setTestMsg] = useState<string | null>(null);
   const [importMsg, setImportMsg] = useState<string | null>(null);
+  const [inCalendar, setInCalendar] = useState(calendarAdded);
   const [now, setNow] = useState(nowMinutes);
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
 
@@ -127,7 +130,8 @@ export default function DayScreen() {
     const list = upcomingReminders(events, new Date(), web ? 30 : 7, (d) => computeTimes(mosque, d), web ? 1000 : undefined);
     setNextReminder(list[0] ?? null);
     setTestMsg(null);
-    scheduleReminders(list).then(setScheduled);
+    // Web : le serveur garde aussi les occurrences pour le calendrier abonné de l'iPhone (alertes sans internet).
+    scheduleReminders(list, web ? upcomingOccurrences(events, new Date(), 30, (d) => computeTimes(mosque, d)) : undefined).then(setScheduled);
   }, [events, mosque]);
 
   // Ligne « maintenant » rafraîchie chaque minute.
@@ -272,6 +276,22 @@ export default function DayScreen() {
                 <Text style={s.mosqueEdit}>Coller</Text>
               </Pressable>
             )}
+          </View>
+        )}
+        {!inCalendar && (
+          <View style={s.reminderRow}>
+            <Text style={s.mosqueText}>Rappels sans internet : Calendrier de l'iPhone</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Ajouter mes événements au Calendrier de l'iPhone"
+              hitSlop={10}
+              onPress={() => {
+                addToCalendar();
+                setInCalendar(true);
+              }}
+            >
+              <Text style={s.mosqueEdit}>Ajouter</Text>
+            </Pressable>
           </View>
         )}
         {scheduled === false && (

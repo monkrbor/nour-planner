@@ -1,4 +1,4 @@
-import type { Reminder } from './domain/reminders';
+import type { Reminder, UpcomingOccurrence } from './domain/reminders';
 import type { ScheduleResult } from './notifications';
 
 /**
@@ -8,6 +8,27 @@ import type { ScheduleResult } from './notifications';
 const VAPID_PUBLIC = 'BE38k0Fx844BmNx7LwoKgPWKkcLAQ81PVqHcJLS6a3w7wLVt4z5pfKZqSJ322vC2Cw6DHp9QemQkXfPxtCXW4VY';
 
 let last: Reminder[] = [];
+let lastOcc: UpcomingOccurrence[] = [];
+let queue: Promise<ScheduleResult> = Promise.resolve(null);
+
+/** Jeton aléatoire de cet appareil : il désigne son calendrier sur le serveur, comme un mot de passe dans l'adresse. */
+function token(): string {
+  let t = localStorage.getItem('nour.device.token');
+  if (!t) {
+    t = crypto.randomUUID();
+    localStorage.setItem('nour.device.token', t);
+  }
+  return t;
+}
+
+// shortcut: le bouton disparaît une fois touché ; si l'abonnement est supprimé dans Réglages, effacer 'nour.calendar.added' pour le revoir.
+export const calendarAdded = () => localStorage.getItem('nour.calendar.added') === '1';
+
+/** Ouvre l'abonnement du Calendrier de l'iPhone à ce calendrier (alertes gérées par l'iPhone, sans internet). */
+export function addToCalendar() {
+  localStorage.setItem('nour.calendar.added', '1');
+  window.location.href = `webcal://${location.host}/api/cal/${token()}.ics`;
+}
 
 // Sur iPhone, le push n'existe que dans l'app ajoutée à l'écran d'accueil.
 const supported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -22,26 +43,37 @@ async function subscription(): Promise<PushSubscriptionJSON> {
 const post = (path: string, body: unknown) =>
   fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
-export async function scheduleReminders(list: Reminder[]): Promise<ScheduleResult> {
+/** Envoie au serveur les rappels (si les notifications sont autorisées) et les occurrences pour le calendrier. */
+export function scheduleReminders(list: Reminder[], occurrences: UpcomingOccurrence[] = []): Promise<ScheduleResult> {
   last = list;
-  try {
-    if (!supported()) return 'install';
-    if (Notification.permission === 'denied') return false;
-    if (Notification.permission === 'default') return 'ask';
-    const reminders = list.map((r) => ({ at: r.at.getTime(), title: r.title, body: r.body }));
-    const res = await post('/api/sync', { sub: await subscription(), reminders });
-    return res.ok ? list.length : null;
-  } catch (e) {
+  lastOcc = occurrences;
+  // En file : deux envois rapprochés ne doivent pas arriver dans le désordre.
+  queue = queue.then(async () => {
+    let state: ScheduleResult = 'install';
+    let sub: PushSubscriptionJSON | undefined;
+    if (supported()) {
+      state = Notification.permission === 'granted' ? list.length : Notification.permission === 'denied' ? false : 'ask';
+      if (state === list.length) sub = await subscription();
+    }
+    const res = await post('/api/sync', {
+      token: token(),
+      sub,
+      reminders: sub ? list.map((r) => ({ at: r.at.getTime(), title: r.title, body: r.body })) : [],
+      occurrences: occurrences.map((o) => ({ id: o.id, start: o.start.getTime(), end: o.end.getTime(), title: o.title, reminders: o.reminders })),
+    });
+    return res.ok || typeof state !== 'number' ? state : null;
+  }).catch((e) => {
     console.warn('Rappels non envoyés au serveur', e);
     return null;
-  }
+  });
+  return queue;
 }
 
 /** À appeler depuis un appui : Safari n'affiche la demande d'autorisation qu'à ce moment-là. */
 export async function enableNotifications(): Promise<ScheduleResult> {
   if (!supported()) return 'install';
   if ((await Notification.requestPermission()) !== 'granted') return false;
-  return scheduleReminders(last);
+  return scheduleReminders(last, lastOcc);
 }
 
 /** Notification d'essai envoyée tout de suite par le serveur : vérifie toute la chaîne. */

@@ -4,7 +4,7 @@ import { validateDraft, type Draft } from './draft';
 import { parseMosquePage, parseMosqueSlug } from '../data/mawaqit';
 import { computeTimes, DEFAULT_MOSQUE, methodForCountry } from './prayerCalc';
 import { nextPrayer } from './prayers';
-import { upcomingReminders } from './reminders';
+import { upcomingOccurrences, upcomingReminders } from './reminders';
 import { deleteOccurrence, editOccurrence, recurrenceMatches } from './recurrence';
 import type { CalendarEvent, PrayerTimes } from './types';
 
@@ -189,6 +189,14 @@ describe('rappels à programmer', () => {
       ['r:2026-12-08:0', 10, 0],
     ]);
     expect(r[1].body).toBe('Dans 10 min · 10:00');
+  });
+
+  test('occurrences datées pour le calendrier de l’iPhone', () => {
+    const o = upcomingOccurrences([ev], new Date(2026, 11, 7, 23, 0), 2, () => times);
+    expect(o.map((x) => [x.id, x.start.getHours(), x.end.getMinutes(), x.reminders])).toEqual([
+      ['r:2026-12-07', 10, 30, [10, 0]],
+      ['r:2026-12-08', 10, 30, [10, 0]],
+    ]);
   });
 
   test('jamais plus de 60 rappels (limite iOS)', () => {

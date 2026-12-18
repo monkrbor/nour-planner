@@ -1,6 +1,6 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
-import type { Reminder } from './domain/reminders';
+import type { Reminder, UpcomingOccurrence } from './domain/reminders';
 
 // Afficher et sonner aussi quand l'app est ouverte.
 Notifications.setNotificationHandler({
@@ -36,7 +36,8 @@ async function ready(): Promise<boolean> {
  * Renvoie le nombre programmé, false si l'utilisateur a refusé les notifications, null sur le web ou en cas d'erreur.
  * shortcut: son système par défaut, pas d'adhan ni de sonnerie en mode silencieux ; il faut un build natif (voir ARCHITECTURE §4).
  */
-export function scheduleReminders(list: Reminder[]): Promise<ScheduleResult> {
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function scheduleReminders(list: Reminder[], _occurrences?: UpcomingOccurrence[]): Promise<ScheduleResult> {
   // En file : deux reprogrammations rapprochées ne doivent pas se mélanger.
   queue = queue.then(async () => {
     if (Platform.OS === 'web') return null;
@@ -56,6 +57,10 @@ export function scheduleReminders(list: Reminder[]): Promise<ScheduleResult> {
   });
   return queue;
 }
+
+/** Web seulement (voir notifications.web.ts) : l'app native programme déjà ses rappels sur le téléphone. */
+export const calendarAdded = () => true;
+export const addToCalendar = () => {};
 
 /** Web seulement (voir notifications.web.ts) : sur téléphone l'autorisation est demandée au premier rappel. */
 export async function enableNotifications(): Promise<ScheduleResult> {

@@ -19,6 +19,7 @@ test('milieu de journée : prochaine prière, prochain événement, suivi', () =
   expect([w.nextEvent?.title, w.nextEvent?.time, w.nextEvent?.day]).toEqual(['sport', '19:30', null]);
   expect(w.agenda.map((a) => [a.title, a.tracked, a.done, a.streak, a.past])).toEqual([['coran', true, true, 2, true], ['sport', false, false, 0, false]]);
   expect(w.prayers.filter((p) => p.done).map((p) => p.id)).toEqual(['fajr']);
+  expect([w.place, w.sunrise, w.hijri]).toEqual(['M', '08:10', '12 rajab 1448']);
   expect([w.ramadan.active, w.ramadan.daysLeft]).toEqual([false, 49]); // 8 février 2027
 });
 

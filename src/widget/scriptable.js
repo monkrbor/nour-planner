@@ -1,6 +1,6 @@
 // Script des widgets iPhone, exécuté dans l'app Scriptable (https://docs.scriptable.app), pas dans l'app web.
 // `npm run widget` l'assemble en dist/widget.js ; le petit script copié depuis l'app (loader.ts) le télécharge.
-/* global Alert, Color, FileManager, Font, ListWidget, Request, Script, Size, args, config, module */
+/* global Alert, Color, FileManager, Font, ListWidget, Request, SFSymbol, Script, Size, args, config, module */
 import { darkTheme, lightTheme } from '../theme/colors';
 import { widgetData } from './data';
 
@@ -9,6 +9,11 @@ const TEXT = dyn((t) => t.text);
 const MUTED = dyn((t) => t.textMuted);
 const PRIMARY = dyn((t) => t.primary);
 const ACCENT = dyn((t) => t.accent);
+// Grand widget « prière » : fond vert, texte clair, comme le bouton principal de l'app.
+const GREEN = Color.dynamic(new Color(lightTheme.primary), new Color('#163F31'));
+const ON_GREEN = new Color('#FFFFFF');
+const VEIL = new Color('#FFFFFF', 0.16);
+const GOLD = new Color('#E2C48A');
 
 function text(parent, value, size, { bold = false, color = TEXT, opacity = 1 } = {}) {
   const t = parent.addText(value);
@@ -49,11 +54,77 @@ function nextPrayerBlock(parent, d) {
   countdown(parent, d.next.at, 12);
 }
 
-function nextEventBlock(parent, d) {
-  text(parent, 'Ensuite', 12, { color: MUTED });
-  if (!d.nextEvent) return void text(parent, 'Rien de prévu', 14, { color: MUTED });
-  text(parent, d.nextEvent.title, 15, { bold: true });
-  text(parent, [d.nextEvent.day, d.nextEvent.time].filter(Boolean).join(' · '), 13);
+function chip(parent) {
+  const c = parent.addStack();
+  c.backgroundColor = VEIL;
+  c.cornerRadius = 11;
+  c.setPadding(4, 10, 4, 10);
+  c.centerAlignContent();
+  c.addSpacer();
+  return c;
+}
+
+/** Lieu, compte à rebours, lever du soleil, date hégirienne et les 5 prières ; en grand, ce qui reste à faire. */
+function prayerBoard(w, d, family) {
+  w.backgroundColor = GREEN;
+  const top = w.addStack();
+  const place = text(top, d.place, 15, { color: ON_GREEN });
+  place.lineLimit = 2;
+  top.addSpacer();
+  const right = column(top);
+  text(right, `${d.next.label} dans`, 13, { color: ON_GREEN }).rightAlignText();
+  const timer = right.addDate(d.next.at);
+  timer.applyTimerStyle();
+  timer.font = Font.boldSystemFont(26);
+  timer.textColor = ON_GREEN;
+  timer.rightAlignText();
+  w.addSpacer(8);
+
+  const chips = w.addStack();
+  const sun = chip(chips);
+  const icon = sun.addImage(SFSymbol.named('sunrise.fill').image);
+  icon.imageSize = new Size(15, 15);
+  icon.tintColor = GOLD;
+  sun.addSpacer(5);
+  text(sun, d.sunrise, 13, { color: ON_GREEN });
+  sun.addSpacer();
+  chips.addSpacer(8);
+  const date = chip(chips);
+  text(date, d.hijri ?? '', 13, { color: ON_GREEN });
+  date.addSpacer();
+  w.addSpacer(8);
+
+  const prayers = w.addStack();
+  d.prayers.forEach((p, i) => {
+    if (i) prayers.addSpacer();
+    const isNext = p.id === d.next.id && !p.past;
+    const c = column(prayers);
+    c.setPadding(3, 6, 3, 6);
+    c.cornerRadius = 8;
+    if (isNext) c.backgroundColor = VEIL;
+    const style = { color: ON_GREEN, opacity: p.past && !isNext ? 0.65 : 1 };
+    text(c, (p.done ? '✓ ' : '') + p.label, 12, style).centerAlignText();
+    text(c, p.time, 17, { ...style, bold: true }).centerAlignText();
+  });
+  if (family !== 'large') return;
+
+  w.addSpacer(14);
+  text(w, 'À prévoir', 13, { bold: true, color: GOLD });
+  w.addSpacer(6);
+  const todo = d.agenda.filter((e) => !e.past);
+  const later = !todo.length && d.nextEvent ? [{ ...d.nextEvent, time: [d.nextEvent.day, d.nextEvent.time].filter(Boolean).join(' ') }] : [];
+  if (!todo.length && !later.length) return void text(w, "Rien de prévu aujourd'hui", 14, { color: ON_GREEN, opacity: 0.8 });
+  const list = [...todo, ...later];
+  for (const e of list.slice(0, 6)) {
+    const r = row(w);
+    text(r, e.tracked ? (e.done ? '✓' : '○') : '•', 14, { bold: true, color: GOLD });
+    r.addSpacer(8);
+    text(r, e.title, 14, { bold: true, color: ON_GREEN });
+    r.addSpacer();
+    text(r, e.time, 13, { color: ON_GREEN, opacity: 0.85 });
+    w.addSpacer(5);
+  }
+  if (list.length > 6) text(w, `+ ${list.length - 6} autre(s)`, 12, { color: ON_GREEN, opacity: 0.8 });
 }
 
 function prayerRows(parent, d) {
@@ -96,10 +167,7 @@ const WIDGETS = {
       }
       return;
     }
-    const r = w.addStack();
-    nextPrayerBlock(column(r), d);
-    r.addSpacer();
-    nextEventBlock(column(r), d);
+    prayerBoard(w, d, family);
   },
 
   journee(w, d, family) {
@@ -181,7 +249,7 @@ function build(d, kind, family, now, url) {
   // Ouvre l'app de l'écran d'accueil ; une adresse https ouvrirait Safari, qui a un autre stockage.
   // shortcut: `webapp://` n'est pas documenté par Apple ; si l'iPhone le refuse, passer par un raccourci (shortcuts://run-shortcut).
   w.url = `webapp://${url}/`;
-  if (!family.startsWith('accessory')) w.backgroundColor = dyn((t) => t.bg);
+  if (!family.startsWith('accessory')) w.backgroundColor = dyn((t) => t.bg); // le grand widget « prière » met son vert
   if (!d) {
     text(w, 'Ouvre Nour Planner avec internet, puis attends quelques minutes.', 13).lineLimit = 0;
     w.refreshAfterDate = new Date(now.getTime() + 5 * 60_000);
@@ -236,7 +304,7 @@ module.exports.run = async ({ url, key }) => {
   menu.addCancelAction('Fermer');
   const i = await menu.presentSheet();
   if (i < 0) return;
-  const large = kinds[i] === 'journee';
+  const large = kinds[i] === 'journee' || kinds[i] === 'priere';
   const w = build(d, kinds[i], large ? 'large' : 'medium', now, url);
   await (large ? w.presentLarge() : w.presentMedium());
 };

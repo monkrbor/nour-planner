@@ -1,6 +1,6 @@
 import { hhmmToMin } from './dates';
 import { isRecurring, occurrenceOn } from './recurrence';
-import { PRAYER_LABELS, type CalendarEvent, type EventTiming, type ISODate, type Occurrence, type PrayerTimes } from './types';
+import { PRAYER_LABELS, PRAYER_ORDER, type CalendarEvent, type EventTiming, type ISODate, type Occurrence, type PrayerTimes } from './types';
 
 /** Durée affichée d'un bloc de prière sur la timeline (réglable par l'utilisateur). */
 export const DEFAULT_PRAYER_BLOCK_MIN = 20;
@@ -62,6 +62,22 @@ export function occurrencesForDay(
     });
   }
   return out.sort((a, b) => a.startMin - b.startMin || b.endMin - a.endMin);
+}
+
+/**
+ * Prières et événements d'un jour, placés pour ne jamais se recouvrir : ce qui se chevauche se partage la largeur.
+ * `minShown` : durée minimale occupée à l'écran par une carte (un événement de 10 min reste assez haut pour être lu).
+ */
+export function dayBlocks(events: CalendarEvent[], date: ISODate, prayers: PrayerTimes, minShown: number) {
+  return layoutColumns([
+    ...PRAYER_ORDER.map((id) => {
+      const startMin = hhmmToMin(prayers[id]);
+      return { kind: 'prayer' as const, id, startMin, endMin: startMin + DEFAULT_PRAYER_BLOCK_MIN };
+    }),
+    ...occurrencesForDay(events, date, prayers).map((occ) => ({
+      kind: 'event' as const, occ, startMin: occ.startMin, endMin: Math.max(occ.endMin, occ.startMin + minShown),
+    })),
+  ]);
 }
 
 /** Répartition en colonnes des événements qui se chevauchent. */

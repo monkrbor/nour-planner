@@ -59,7 +59,6 @@ export function scheduleReminders(list: Reminder[], _occurrences?: UpcomingOccur
 }
 
 /** Web seulement (voir notifications.web.ts) : l'app native programme déjà ses rappels sur le téléphone. */
-export const calendarAdded = () => true;
 export const addToCalendar = () => {};
 
 /** Web seulement (voir notifications.web.ts) : sur téléphone l'autorisation est demandée au premier rappel. */

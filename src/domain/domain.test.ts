@@ -1,4 +1,4 @@
-import { layoutColumns, occurrencesForDay, resolveStartMin } from './anchoring';
+import { dayBlocks, layoutColumns, occurrencesForDay, resolveStartMin } from './anchoring';
 import { addDays, addMonths, hhmmToMin, minToHHmm, normalizeHHmm, startOfWeek } from './dates';
 import { validateDraft, type Draft } from './draft';
 import { parseMosquePage, parseMosqueSlug } from '../data/mawaqit';
@@ -114,6 +114,22 @@ describe('mise en page', () => {
       { startMin: 200, endMin: 230 },
     ]);
     expect(r.map((x) => [x.column, x.columns])).toEqual([[0, 2], [1, 2], [0, 1]]);
+  });
+
+  test('prières et événements ne se recouvrent jamais', () => {
+    const at = (id: string, time: string, durationMin: number): CalendarEvent => ({
+      id, title: id, startDate: MON, timing: { type: 'fixed', time }, durationMin, recurrence: { kind: 'none' }, reminders: [],
+    });
+    const day = { ...times, asr: '15:00' };
+    // 14 h – 16 h passe sur l'Asr : moitié-moitié.
+    const two = dayBlocks([at('a', '14:00', 120)], MON, day, 33).filter((b) => b.columns > 1);
+    expect(two.map((b) => [b.kind, b.column, b.columns])).toEqual([['event', 0, 2], ['prayer', 1, 2]]);
+    // Trois événements et l'Asr en même temps, dont un très court.
+    const all = dayBlocks([at('a', '14:00', 120), at('b', '14:30', 60), at('c', '15:05', 5)], MON, day, 33);
+    expect(all.filter((b) => b.startMin >= 840 && b.startMin < 960).every((b) => b.columns === 4)).toBe(true);
+    for (const x of all) for (const y of all) {
+      if (x !== y && x.startMin < y.endMin && y.startMin < x.endMin) expect(x.column).not.toBe(y.column);
+    }
   });
 });
 

@@ -3,23 +3,20 @@ import { Animated, PanResponder, Platform, ScrollView, StyleSheet, Text, View } 
 import { haptic, Pressable, reduceMotion, spring } from '../ui/motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { newId, useDone, useEvents, useIslamicAsked, useMosque } from '../data/eventsStore';
-import { linkUrl, linkWith, useSync } from '../data/sync';
-import { widgetLoader } from '../widget/loader';
+import { newId, useDone, useEvents, useMosque } from '../data/eventsStore';
+import { useSync } from '../data/sync';
 import { streak, toggleDone } from '../domain/done';
-import { hijriLabel, ISLAMIC_IDS, islamicEvents } from '../domain/hijri';
-import { parseImport } from '../data/importEvents';
+import { hijriLabel } from '../domain/hijri';
 import { fetchMosque } from '../data/mawaqit';
 import type { Draft } from '../domain/draft';
 import { computeTimes } from '../domain/prayerCalc';
 import { upcomingOccurrences, upcomingReminders, type Reminder } from '../domain/reminders';
-import {
-  addToCalendar, calendarAdded, enableNotifications, scheduleReminders, testReminder, type ScheduleResult,
-} from '../notifications';
+import { scheduleReminders, type ScheduleResult } from '../notifications';
 import EventForm, { type Scope } from './EventForm';
 import MosqueScreen from './MosqueScreen';
+import SettingsScreen from './SettingsScreen';
 import CalendarViews, { type ViewId } from './CalendarViews';
-import { DEFAULT_PRAYER_BLOCK_MIN, layoutColumns, occurrencesForDay, timingLabel } from '../domain/anchoring';
+import { dayBlocks, DEFAULT_PRAYER_BLOCK_MIN, timingLabel } from '../domain/anchoring';
 import {
   addDays, addMonths, capitalize, formatDuration, formatLongDate, formatShortDate, hhmmToMin, minToHHmm, MONTHS,
   spokenTime, startOfWeek, toISODate,
@@ -27,13 +24,14 @@ import {
 import { nextPrayer } from '../domain/prayers';
 import { deleteOccurrence, editOccurrence, occurrenceOn } from '../domain/recurrence';
 import {
-  PRAYER_LABELS, PRAYER_ORDER, type CalendarEvent, type ISODate, type PrayerId,
+  PRAYER_LABELS, type CalendarEvent, type ISODate, type PrayerId,
 } from '../domain/types';
 import { fonts, useTheme, type Theme } from '../theme/theme';
 
 const HOUR_H = 84; // px par heure : un bloc de prière de 20 min fait 28 px
 const GUTTER = 60; // colonne des heures
 const PX_PER_MIN = HOUR_H / 60;
+const MIN_CARD_H = 44; // hauteur minimale d'une carte d'événement
 
 const VIEWS: { id: ViewId; label: string; prev: string; next: string }[] = [
   { id: 'jour', label: 'Jour', prev: 'Jour précédent', next: 'Jour suivant' },
@@ -58,16 +56,11 @@ export default function DayScreen() {
   const [form, setForm] = useState<{ event?: CalendarEvent; date: ISODate; prayer?: PrayerId } | null>(null);
   const [mosque, updateMosque] = useMosque();
   const [mosqueOpen, setMosqueOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [scheduled, setScheduled] = useState<ScheduleResult>(null);
   const [nextReminder, setNextReminder] = useState<Reminder | null>(null);
-  const [testMsg, setTestMsg] = useState<string | null>(null);
-  const [importMsg, setImportMsg] = useState<string | null>(null);
-  const [inCalendar, setInCalendar] = useState(calendarAdded);
   const [now, setNow] = useState(nowMinutes);
   const [done, updateDone] = useDone();
-  const [islamicAsked, setIslamicAsked] = useIslamicAsked();
-  const [linkMsg, setLinkMsg] = useState<string | null>(null);
-  const [widgetMsg, setWidgetMsg] = useState<string | null>(null);
 
   // Web : sauvegarde sur le serveur et synchro avec les appareils liés.
   const synced = useMemo(() => (events && done && mosque ? { events, done, mosque } : null), [events, done, mosque]);
@@ -77,33 +70,6 @@ export default function DayScreen() {
     updateMosque(() => d.mosque);
   });
 
-  async function shareLink() {
-    const url = linkUrl();
-    try {
-      if (navigator.share) await navigator.share({ title: 'Nour Planner', text: 'Lien de mes appareils (ne le partage avec personne)', url });
-      else {
-        await navigator.clipboard.writeText(url);
-        setLinkMsg("Lien copié. Sur l'autre appareil, touche « Coller un lien ».");
-      }
-    } catch {
-      // Partage annulé.
-    }
-  }
-
-  async function copyWidget() {
-    try {
-      await navigator.clipboard.writeText(widgetLoader());
-      setWidgetMsg('Script copié. Dans Scriptable : touche +, colle, puis OK.');
-    } catch {
-      setWidgetMsg('Copie impossible. Réessaie.');
-    }
-  }
-
-  async function pasteLink() {
-    const text = await navigator.clipboard.readText().catch(() => window.prompt("Colle ici le lien de l'autre appareil :") ?? '');
-    if (!linkWith(text)) return setLinkMsg("Ce n'est pas un lien Nour Planner. Recopie-le, puis réessaie.");
-    window.location.reload();
-  }
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
 
   // Le contenu arrive du côté où l'on va (‹ depuis la gauche, › depuis la droite), en fondu sinon.
@@ -128,20 +94,6 @@ export default function DayScreen() {
     if (nextView !== view) haptic.select();
     setView(nextView);
     setDate(nextDate);
-  }
-
-  // Web : reprend les événements copiés depuis l'ancienne version (Expo Go).
-  async function importCopied() {
-    try {
-      const text = await navigator.clipboard.readText().catch(() => window.prompt('Colle ici tes événements copiés :') ?? '');
-      const data = parseImport(text);
-      updateEvents((prev) => [...prev, ...data.events.filter((e) => !prev.some((p) => p.id === e.id))]);
-      if (data.mosque) updateMosque((m) => (m.configured ? m : data.mosque!));
-      haptic.success();
-      setImportMsg(`${data.events.length} événement(s) récupéré(s)`);
-    } catch (e) {
-      setImportMsg(e instanceof Error ? e.message : 'Import impossible. Réessaie.');
-    }
   }
 
   const today = toISODate(new Date());
@@ -173,7 +125,6 @@ export default function DayScreen() {
     const web = Platform.OS === 'web';
     const list = upcomingReminders(events, new Date(), web ? 30 : 7, (d) => computeTimes(mosque, d), web ? 1000 : undefined);
     setNextReminder(list[0] ?? null);
-    setTestMsg(null);
     // Web : le serveur garde aussi les occurrences pour le calendrier abonné de l'iPhone (alertes sans internet).
     scheduleReminders(list, web ? upcomingOccurrences(events, new Date(), 30, (d) => computeTimes(mosque, d)) : undefined).then(setScheduled);
   }, [events, mosque]);
@@ -208,13 +159,15 @@ export default function DayScreen() {
         ? capitalize(`${MONTHS[Number(date.slice(5, 7)) - 1]} ${date.slice(0, 4)}`)
         : date.slice(0, 4);
 
-  const occurrences = useMemo(
-    () => (prayers && events ? layoutColumns(occurrencesForDay(events, date, prayers)) : []),
+  const blocks = useMemo(
+    () => (prayers ? dayBlocks(events ?? [], date, prayers, Math.ceil((MIN_CARD_H + 2) / PX_PER_MIN)) : []),
     [events, date, prayers],
   );
 
   const upcoming = prayers && isToday ? nextPrayer(prayers, now) : null;
   const hijri = view === 'jour' ? hijriLabel(date) : null;
+  // Rappels coupés : un point sur l'icône Paramètres.
+  const needsAttention = scheduled === false || scheduled === 'ask' || scheduled === 'install';
   const canCheck = date <= today && !!done;
   const isDone = (id: string, d = date) => !!done?.[d]?.includes(id);
   const toggle = (id: string, day = date) => {
@@ -273,6 +226,7 @@ export default function DayScreen() {
     <View style={[s.root, { paddingTop: insets.top }]}>
       {/* En-tête */}
       <View style={s.header}>
+        <View style={s.topRow}>
         <View
           style={s.tabs}
           accessibilityRole="tablist"
@@ -300,6 +254,17 @@ export default function DayScreen() {
             );
           })}
         </View>
+          <Pressable
+            onPress={() => setSettingsOpen(true)}
+            disabled={!mosque || !events}
+            accessibilityRole="button"
+            accessibilityLabel={needsAttention ? 'Paramètres, rappels à activer' : 'Paramètres'}
+            style={s.gear}
+          >
+            <Text style={s.gearText}>{'⚙\uFE0E'}</Text>
+            {needsAttention && <View style={s.gearDot} />}
+          </Pressable>
+        </View>
         <View style={s.dateRow}>
           <NavButton label="‹" a11y={v.prev} onPress={() => move(-1)} theme={theme} />
           <View style={s.dateCenter}>
@@ -321,148 +286,11 @@ export default function DayScreen() {
           <NavButton label="›" a11y={v.next} onPress={() => move(1)} theme={theme} />
         </View>
 
-        <View style={s.mosqueRow}>
-          <Pressable
-            onPress={() => setMosqueOpen(true)}
-            disabled={!mosque}
-            accessibilityRole="button"
-            accessibilityLabel={`Horaires : ${mosque?.name ?? ''}. ${mosque?.configured ? 'Modifier' : 'Choisir ma mosquée'}`}
-            hitSlop={10}
-            style={s.mosqueBtn}
-          >
-            <Text style={s.mosqueText} numberOfLines={1}>
-              {mosque?.name} <Text style={s.mosqueEdit}>· {mosque?.configured ? 'Modifier' : 'Choisir ma mosquée'}</Text>
-            </Text>
-          </Pressable>
-          {upcoming && (
-            <Text style={s.nextPrayer} accessibilityLiveRegion="polite">
-              {PRAYER_LABELS[upcoming.id]} dans{' '}
-              {formatDuration(upcoming.tomorrow ? upcoming.atMin + 1440 - now : upcoming.atMin - now)}
-            </Text>
-          )}
-        </View>
-        {Platform.OS === 'web' && (events?.length === 0 || importMsg) && (
-          <View style={s.reminderRow}>
-            <Text style={s.mosqueText} accessibilityLiveRegion="polite">{importMsg ?? "Événements copiés depuis l'ancienne version ?"}</Text>
-            {events?.length === 0 && (
-              <Pressable accessibilityRole="button" accessibilityLabel="Coller mes événements" hitSlop={10} onPress={importCopied}>
-                <Text style={s.mosqueEdit}>Coller</Text>
-              </Pressable>
-            )}
-          </View>
-        )}
-        {Platform.OS === 'web' && events && (
-          <View style={s.reminderRow}>
-            <Text style={s.mosqueText} accessibilityLiveRegion="polite">{linkMsg ?? 'Sauvegarde automatique · Autre appareil :'}</Text>
-            <View style={s.actions}>
-              <Pressable accessibilityRole="button" accessibilityLabel="Partager le lien de mes appareils" hitSlop={10} onPress={shareLink}>
-                <Text style={s.mosqueEdit}>Partager</Text>
-              </Pressable>
-              <Pressable accessibilityRole="button" accessibilityLabel="Coller le lien d'un autre appareil" hitSlop={10} onPress={pasteLink}>
-                <Text style={s.mosqueEdit}>Coller un lien</Text>
-              </Pressable>
-            </View>
-          </View>
-        )}
-        {Platform.OS === 'web' && events && (
-          <View style={s.reminderRow}>
-            <Text style={s.mosqueText} accessibilityLiveRegion="polite">{widgetMsg ?? 'Widgets iPhone (app Scriptable)'}</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel="Copier le script des widgets iPhone" hitSlop={10} onPress={copyWidget}>
-              <Text style={s.mosqueEdit}>Copier</Text>
-            </Pressable>
-          </View>
-        )}
-        {islamicAsked === false && events && !events.some((e) => ISLAMIC_IDS.includes(e.id)) && (
-          <View style={s.reminderRow}>
-            <Text style={s.mosqueText}>Rappels Ramadan (suhour, iftar) et Jumu'a</Text>
-            <View style={s.actions}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Ajouter les rappels Ramadan et Jumu'a"
-                hitSlop={10}
-                onPress={() => {
-                  updateEvents((evs) => [...evs, ...islamicEvents(today).filter((e) => !evs.some((x) => x.id === e.id))]);
-                  setIslamicAsked(() => true);
-                  haptic.success();
-                }}
-              >
-                <Text style={s.mosqueEdit}>Ajouter</Text>
-              </Pressable>
-              <Pressable accessibilityRole="button" accessibilityLabel="Ne pas ajouter" hitSlop={10} onPress={() => setIslamicAsked(() => true)}>
-                <Text style={s.mosqueEdit}>Non</Text>
-              </Pressable>
-            </View>
-          </View>
-        )}
-        {!inCalendar && (
-          <View style={s.reminderRow}>
-            <Text style={s.mosqueText}>Rappels sans internet : Calendrier de l'iPhone</Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Ajouter mes événements au Calendrier de l'iPhone"
-              hitSlop={10}
-              onPress={() => {
-                addToCalendar();
-                setInCalendar(true);
-              }}
-            >
-              <Text style={s.mosqueEdit}>Ajouter</Text>
-            </Pressable>
-          </View>
-        )}
-        {scheduled === false && (
-          <Text style={s.notifOff} accessibilityRole="alert">
-            {Platform.OS === 'web'
-              ? 'Notifications refusées : autorise-les dans Réglages → Notifications → Nour Planner.'
-              : 'Notifications désactivées : active-les dans Réglages → Expo Go pour recevoir tes rappels.'}
+        {upcoming && (
+          <Text style={s.nextPrayer} accessibilityLiveRegion="polite">
+            {PRAYER_LABELS[upcoming.id]} dans{' '}
+            {formatDuration(upcoming.tomorrow ? upcoming.atMin + 1440 - now : upcoming.atMin - now)}
           </Text>
-        )}
-        {scheduled === 'install' && (
-          <Text style={s.notifOff}>
-            Pour recevoir tes rappels sur iPhone : touche Partager → « Sur l'écran d'accueil », puis ouvre Nour Planner depuis son icône.
-          </Text>
-        )}
-        {scheduled === 'ask' && (
-          <View style={s.reminderRow}>
-            <Text style={s.mosqueText}>Rappels désactivés sur cet appareil</Text>
-            <Pressable
-              accessibilityRole="button"
-              hitSlop={10}
-              onPress={() => enableNotifications().then(setScheduled)}
-            >
-              <Text style={s.mosqueEdit}>Activer</Text>
-            </Pressable>
-          </View>
-        )}
-        {typeof scheduled === 'number' && (
-          <View style={s.reminderRow}>
-            <Text style={s.mosqueText}>
-              {testMsg ??
-                (nextReminder
-                  ? `Prochain rappel : ${nextReminder.title}, ${
-                      toISODate(nextReminder.at) === today ? '' : `${formatShortDate(toISODate(nextReminder.at))} `
-                    }à ${minToHHmm(nextReminder.at.getHours() * 60 + nextReminder.at.getMinutes())}`
-                  : 'Aucun rappel à venir')}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Tester un rappel dans 10 secondes"
-              hitSlop={10}
-              onPress={() =>
-                testReminder().then((ok) =>
-                  setTestMsg(
-                    ok
-                      ? Platform.OS === 'web'
-                        ? 'Test envoyé : notification dans quelques secondes'
-                        : 'Test envoyé : notification dans 10 s (sonnerie activée)'
-                      : 'Test impossible : vérifie ta connexion et les notifications',
-                  ),
-                )
-              }
-            >
-              <Text style={s.mosqueEdit}>Tester</Text>
-            </Pressable>
-          </View>
         )}
       </View>
 
@@ -481,6 +309,7 @@ export default function DayScreen() {
           today={today}
           events={events}
           isDone={isDone}
+          onToggleDone={toggle}
           timesFor={(d) => computeTimes(mosque, d)}
           onOpenDay={(d) => go(d, 'jour')}
           onOpenMonth={(d) => go(d, 'mois')}
@@ -500,113 +329,7 @@ export default function DayScreen() {
             </View>
           ))}
 
-          {/* Prières : repères fixes, blocs colorés pleine largeur */}
-          {prayers &&
-            PRAYER_ORDER.map((id) => {
-              const at = hhmmToMin(prayers[id]);
-              const c = theme.prayer[id];
-              return (
-                <Pressable
-                  key={id}
-                  onPress={() => setForm({ date, prayer: id })}
-                  disabled={!events}
-                  hitSlop={{ top: 8, bottom: 8 }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Prière ${PRAYER_LABELS[id]}, ${spokenTime(at)}`}
-                  accessibilityHint="Ajoute un événement après cette prière"
-                  style={({ pressed }) => [
-                    s.prayer,
-                    pressed && { opacity: 0.7 },
-                    {
-                      top: at * PX_PER_MIN,
-                      height: DEFAULT_PRAYER_BLOCK_MIN * PX_PER_MIN,
-                      backgroundColor: c.bg,
-                      borderLeftColor: c.edge,
-                    },
-                  ]}
-                >
-                  <Text style={[s.prayerName, { color: c.text }]} numberOfLines={1}>
-                    {PRAYER_LABELS[id]}
-                    {(() => {
-                      const n = seriesOf(`prayer:${id}`, () => true);
-                      return n > 1 ? <Text style={s.series}>{`  ${n} j de suite`}</Text> : null;
-                    })()}
-                  </Text>
-                  <View style={s.actions}>
-                    <Text style={[s.prayerTime, { color: c.text }]}>{prayers[id]}</Text>
-                    {canCheck && (
-                      <Check on={isDone(`prayer:${id}`)} color={c.edge} label={`${PRAYER_LABELS[id]} faite`} onPress={() => toggle(`prayer:${id}`)} s={s} />
-                    )}
-                  </View>
-                </Pressable>
-              );
-            })}
-
-          {/* Événements : cartes blanches */}
-          <View style={s.eventsLayer} pointerEvents="box-none">
-          {occurrences.map((o) => {
-            const top = o.startMin * PX_PER_MIN;
-            const height = Math.max(44, (o.endMin - o.startMin) * PX_PER_MIN - 2);
-            const compact = height < 64;
-            const anchor = timingLabel(o.timing);
-            const time = `${minToHHmm(o.startMin)} – ${minToHHmm(o.endMin)}`;
-            const widthPct = 100 / o.columns;
-            const ev = events?.find((e) => e.id === o.eventId);
-            const series = o.isRecurring && ev?.tracked ? seriesOf(o.eventId, (d) => !!occurrenceOn(ev, d)) : 0;
-            return (
-              <Pressable
-                key={`${o.eventId}-${o.date}`}
-                onPress={() => setForm({ event: events?.find((e) => e.id === o.eventId), date: o.date })}
-                accessibilityRole="button"
-                accessibilityLabel={[
-                  o.title,
-                  `de ${spokenTime(o.startMin)} à ${spokenTime(o.endMin)}`,
-                  anchor,
-                  o.isRecurring ? 'récurrent' : null,
-                  ev?.tracked && canCheck ? (isDone(o.eventId) ? 'fait' : 'pas encore fait') : null,
-                  o.reminders.length ? `${o.reminders.length} rappel${o.reminders.length > 1 ? 's' : ''}` : null,
-                ]
-                  .filter(Boolean)
-                  .join(', ')}
-                style={({ pressed }) => [
-                  s.eventWrap,
-                  { top, height, left: `${o.column * widthPct}%`, width: `${widthPct}%` },
-                  pressed && { opacity: 0.7 },
-                ]}
-              >
-                <View style={[s.event, o.color && { backgroundColor: theme.event[o.color].bg, borderLeftWidth: 5, borderLeftColor: theme.event[o.color].edge }]}>
-                  <Text style={s.eventTitle} numberOfLines={compact ? 1 : 2}>
-                    {o.title}
-                    {compact && <Text style={s.eventMeta}>{'  '}{minToHHmm(o.startMin)}</Text>}
-                  </Text>
-                  {!compact && (
-                    <Text style={s.eventMeta} numberOfLines={1}>
-                      {anchor ? `${anchor} · ` : ''}
-                      {time}
-                    </Text>
-                  )}
-                  {!compact && (o.isRecurring || o.reminders.length > 0) && (
-                    <Text style={s.eventBadges} numberOfLines={1}>
-                      {series > 1 ? `✓ ${series} fois de suite   ` : ''}
-                      {o.isRecurring ? '↻ Récurrent' : ''}
-                      {o.isRecurring && o.reminders.length ? '   ' : ''}
-                      {o.reminders.length
-                        ? `◷ ${o.reminders.map((m) => (m === 0 ? "à l'heure" : `${m} min avant`)).join(', ')}`
-                        : ''}
-                    </Text>
-                  )}
-                  {canCheck && ev?.tracked && (
-                    <View style={s.eventCheck}>
-                      <Check on={isDone(o.eventId)} color={o.color ? theme.event[o.color].edge : theme.primary} label={`${o.title} fait`} onPress={() => toggle(o.eventId)} s={s} />
-                    </View>
-                  )}
-                </View>
-              </Pressable>
-            );
-          })}
-          </View>
-
-          {/* Ligne « maintenant » */}
+          {/* Ligne « maintenant », derrière les cartes pour ne pas barrer leur texte */}
           {isToday && (
             <View
               pointerEvents="none"
@@ -616,6 +339,102 @@ export default function DayScreen() {
               <View style={s.nowDot} />
             </View>
           )}
+
+          {/* Prières et événements : ce qui se chevauche se partage la largeur, rien n'est recouvert. */}
+          <View style={s.blocksLayer} pointerEvents="box-none">
+          {blocks.map((b) => {
+            const narrow = b.columns > 1;
+            const place = { top: b.startMin * PX_PER_MIN, left: `${(b.column * 100) / b.columns}%`, width: `${100 / b.columns}%` } as const;
+
+            if (b.kind === 'prayer') {
+              const { id } = b;
+              const c = theme.prayer[id];
+              const n = narrow ? 0 : seriesOf(`prayer:${id}`, () => true);
+              return (
+                <Pressable
+                  key={id}
+                  onPress={() => setForm({ date, prayer: id })}
+                  disabled={!events}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Prière ${PRAYER_LABELS[id]}, ${spokenTime(b.startMin)}`}
+                  accessibilityHint="Ajoute un événement après cette prière"
+                  style={({ pressed }) => [s.blockWrap, place, { height: DEFAULT_PRAYER_BLOCK_MIN * PX_PER_MIN }, pressed && { opacity: 0.7 }]}
+                >
+                  <View style={[s.prayer, narrow && s.narrow, b.columns > 3 && s.tiny, { backgroundColor: c.bg, borderLeftColor: c.edge }]}>
+                    <Text style={[s.prayerName, narrow && s.narrowText, b.columns > 2 && { fontSize: b.columns > 3 ? 11 : 13 }, { color: c.text }]} numberOfLines={1}>
+                      {PRAYER_LABELS[id]}
+                      {n > 1 && <Text style={s.series}>{`  ${n} j de suite`}</Text>}
+                    </Text>
+                    {b.columns < 3 && <Text style={[s.prayerTime, narrow && s.narrowText, { color: c.text }]}>{prayers![id]}</Text>}
+                    {canCheck && (
+                      <Check on={isDone(`prayer:${id}`)} color={c.edge} label={`${PRAYER_LABELS[id]} faite`} onPress={() => toggle(`prayer:${id}`)} small={b.columns > 3} s={s} />
+                    )}
+                  </View>
+                </Pressable>
+              );
+            }
+
+            const o = b.occ;
+            const height = Math.max(MIN_CARD_H, (o.endMin - o.startMin) * PX_PER_MIN - 2);
+            const compact = height < 64;
+            const anchor = timingLabel(o.timing);
+            const time = `${minToHHmm(o.startMin)} – ${minToHHmm(o.endMin)}`;
+            const ev = events?.find((e) => e.id === o.eventId);
+            const series = o.isRecurring && ev?.tracked ? seriesOf(o.eventId, (d) => !!occurrenceOn(ev, d)) : 0;
+            const check = canCheck && ev?.tracked && (
+              <Check on={isDone(o.eventId)} color={o.color ? theme.event[o.color].edge : theme.primary} label={`${o.title} fait`} onPress={() => toggle(o.eventId)} s={s} />
+            );
+            // Trois colonnes ou plus : le rond passe sous le texte pour lui laisser la largeur.
+            const tight = b.columns > 2;
+            const checkBelow = tight && !compact;
+            return (
+              <Pressable
+                key={o.eventId}
+                onPress={() => setForm({ event: ev, date: o.date })}
+                accessibilityRole="button"
+                accessibilityLabel={[
+                  o.title,
+                  `de ${spokenTime(o.startMin)} à ${spokenTime(o.endMin)}`,
+                  anchor,
+                  o.isRecurring ? 'récurrent' : null,
+                  check ? (isDone(o.eventId) ? 'fait' : 'pas encore fait') : null,
+                  o.reminders.length ? `${o.reminders.length} rappel${o.reminders.length > 1 ? 's' : ''}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(', ')}
+                style={({ pressed }) => [s.blockWrap, place, { height }, pressed && { opacity: 0.7 }]}
+              >
+                <View style={[s.event, narrow && s.narrow, o.color && { backgroundColor: theme.event[o.color].bg, borderLeftWidth: 5, borderLeftColor: theme.event[o.color].edge }]}>
+                  <View style={s.eventHead}>
+                    <Text style={[s.eventTitle, narrow && s.narrowText]} numberOfLines={compact || (tight && height < 90) ? 1 : 2}>
+                      {o.title}
+                      {compact && !narrow && <Text style={s.eventMeta}>{'  '}{minToHHmm(o.startMin)}</Text>}
+                    </Text>
+                    {!checkBelow && check}
+                  </View>
+                  {!compact && (
+                    <Text style={s.eventMeta} numberOfLines={narrow ? 2 : 1}>
+                      {anchor && !narrow ? `${anchor} · ` : ''}
+                      {tight ? minToHHmm(o.startMin) : time}
+                    </Text>
+                  )}
+                  {!compact && !narrow && (o.isRecurring || o.reminders.length > 0) && (
+                    <Text style={s.eventBadges} numberOfLines={1}>
+                      {series > 1 ? `✓ ${series} fois de suite   ` : ''}
+                      {o.isRecurring ? '↻ Récurrent' : ''}
+                      {o.isRecurring && o.reminders.length ? '   ' : ''}
+                      {o.reminders.length
+                        ? `◷ ${o.reminders.map((m) => (m === 0 ? "à l'heure" : `${m} min avant`)).join(', ')}`
+                        : ''}
+                    </Text>
+                  )}
+                  {checkBelow && check && <View style={s.checkBelow}>{check}</View>}
+                </View>
+              </Pressable>
+            );
+          })}
+          </View>
+
         </View>
       </ScrollView>
       )}
@@ -631,6 +450,23 @@ export default function DayScreen() {
       >
         <Text style={s.fabText}>+</Text>
       </Pressable>
+
+      {settingsOpen && mosque && events && (
+        <SettingsScreen
+          mosque={mosque}
+          onOpenMosque={() => {
+            setSettingsOpen(false);
+            setMosqueOpen(true);
+          }}
+          events={events}
+          updateEvents={updateEvents}
+          updateMosque={updateMosque}
+          scheduled={scheduled}
+          setScheduled={setScheduled}
+          nextReminder={nextReminder}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
 
       {mosqueOpen && mosque && (
         <MosqueScreen
@@ -661,17 +497,18 @@ export default function DayScreen() {
   );
 }
 
-function Check({ on, color, label, onPress, s }: { on: boolean; color: string; label: string; onPress: () => void; s: ReturnType<typeof makeStyles> }) {
+function Check({ on, color, label, onPress, small, s }: { small?: boolean; on: boolean; color: string; label: string; onPress: () => void; s: ReturnType<typeof makeStyles> }) {
   return (
     <Pressable
       accessibilityRole="checkbox"
       aria-checked={on}
       accessibilityLabel={label}
-      hitSlop={10}
       onPress={onPress}
-      style={[s.check, { borderColor: color }, on && { backgroundColor: color }]}
+      style={[s.checkArea, small && { marginLeft: -9 }]}
     >
-      <Text style={s.checkMark}>{on ? '✓' : ''}</Text>
+      <View style={[s.check, small && s.checkSmall, { borderColor: color }, on && { backgroundColor: color }]}>
+        <Text style={s.checkMark}>{on ? '✓' : ''}</Text>
+      </View>
     </Pressable>
   );
 }
@@ -706,7 +543,11 @@ const makeStyles = (t: Theme) =>
       borderBottomColor: t.accent,
       backgroundColor: t.bg,
     },
-    tabs: { flexDirection: 'row', marginTop: 8, borderRadius: 12, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border, padding: 3 },
+    topRow: { flexDirection: 'row', alignItems: 'center', marginTop: 8, gap: 6 },
+    gear: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -8 },
+    gearText: { fontSize: 24, lineHeight: 28, color: t.primary },
+    gearDot: { position: 'absolute', top: 6, right: 6, width: 9, height: 9, borderRadius: 5, backgroundColor: t.now },
+    tabs: { flex: 1, flexDirection: 'row', borderRadius: 12, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border, padding: 3 },
     tab: { flex: 1, minHeight: 40, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
     pill: { position: 'absolute', top: 3, bottom: 3, left: 3, borderRadius: 9, backgroundColor: t.primary },
     tabText: { fontFamily: fonts.regular, fontSize: 15, color: t.text },
@@ -716,13 +557,7 @@ const makeStyles = (t: Theme) =>
     dateTitle: { fontFamily: fonts.bold, fontSize: 22, lineHeight: 27, letterSpacing: -0.4, color: t.text, textAlign: 'center' },
     weekday: { fontFamily: fonts.regular, fontSize: 15, letterSpacing: 0, color: t.textMuted },
     todayLink: { fontFamily: fonts.regular, fontSize: 14, color: t.primary, textDecorationLine: 'underline', marginTop: 2 },
-    mosqueRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6, gap: 8 },
-    mosqueBtn: { flex: 1, minHeight: 32, justifyContent: 'center' },
-    mosqueText: { fontFamily: fonts.regular, fontSize: 14, color: t.textMuted },
-    mosqueEdit: { fontFamily: fonts.bold, color: t.primary },
-    notifOff: { fontFamily: fonts.regular, fontSize: 14, color: t.now, marginTop: 6 },
-    reminderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4, gap: 8 },
-    nextPrayer: { fontFamily: fonts.bold, fontSize: 14, color: t.primary },
+    nextPrayer: { fontFamily: fonts.bold, fontSize: 15, color: t.primary, textAlign: 'center', marginTop: 4 },
 
     hourRow: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', alignItems: 'flex-start' },
     hourLabel: {
@@ -736,24 +571,18 @@ const makeStyles = (t: Theme) =>
     },
     hourLine: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: t.hourLine },
 
-    prayer: {
-      position: 'absolute',
-      left: GUTTER,
-      right: 8,
-      borderLeftWidth: 4,
-      borderRadius: 6,
-      paddingHorizontal: 10,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-    },
-    prayerName: { fontFamily: fonts.bold, fontSize: 15 },
+    blocksLayer: { position: 'absolute', top: 0, bottom: 0, left: GUTTER, right: 8 },
+    blockWrap: { position: 'absolute', paddingRight: 3 },
+    narrow: { paddingHorizontal: 6 },
+    narrowText: { fontSize: 14 },
+    tiny: { paddingLeft: 3, paddingRight: 2 },
+    prayer: { flex: 1, borderLeftWidth: 4, borderRadius: 6, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center' },
+    prayerName: { flex: 1, fontFamily: fonts.bold, fontSize: 15 },
     prayerTime: { fontFamily: fonts.bold, fontSize: 15 },
 
-    eventsLayer: { position: 'absolute', top: 0, bottom: 0, left: GUTTER + 12, right: 8 },
-    eventWrap: { position: 'absolute', paddingRight: 3 },
     event: {
       flex: 1,
+      overflow: 'hidden',
       backgroundColor: t.surface,
       borderRadius: 10,
       borderWidth: 1,
@@ -766,13 +595,16 @@ const makeStyles = (t: Theme) =>
       shadowOffset: { width: 0, height: 1 },
       elevation: t.dark ? 0 : 1,
     },
-    eventTitle: { fontFamily: fonts.bold, fontSize: 16, color: t.text, paddingRight: 26 },
-    eventCheck: { position: 'absolute', top: 8, right: 8 },
-    check: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginLeft: 10 },
+    eventTitle: { fontFamily: fonts.bold, fontSize: 16, color: t.text, flex: 1, minWidth: 0 },
+    eventHead: { flexDirection: 'row', alignItems: 'flex-start' },
+    // Zone tactile de 44 px autour d'un rond de 22 px (le web ignore hitSlop).
+    checkArea: { padding: 11, margin: -11, marginLeft: -5 },
+    check: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+    checkSmall: { width: 16, height: 16 },
+    checkBelow: { flexDirection: 'row', marginTop: 6, marginLeft: -6 },
     checkMark: { fontFamily: fonts.bold, fontSize: 13, lineHeight: 16, color: t.onPrimary },
     series: { fontFamily: fonts.regular, fontSize: 13 },
     hijri: { fontFamily: fonts.regular, fontSize: 14, color: t.textMuted },
-    actions: { flexDirection: 'row', alignItems: 'center', gap: 16 },
     eventMeta: { fontFamily: fonts.regular, fontSize: 14, color: t.textMuted, marginTop: 2 },
     eventBadges: { fontFamily: fonts.regular, fontSize: 13, color: t.textMuted, marginTop: 4 },
 

@@ -21,12 +21,8 @@ function token(): string {
   return t;
 }
 
-// shortcut: le bouton disparaît une fois touché ; si l'abonnement est supprimé dans Réglages, effacer 'nour.calendar.added' pour le revoir.
-export const calendarAdded = () => localStorage.getItem('nour.calendar.added') === '1';
-
 /** Ouvre l'abonnement du Calendrier de l'iPhone à ce calendrier (alertes gérées par l'iPhone, sans internet). */
 export function addToCalendar() {
-  localStorage.setItem('nour.calendar.added', '1');
   window.location.href = `webcal://${location.host}/api/cal/${token()}.ics`;
 }
 

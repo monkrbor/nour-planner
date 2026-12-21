@@ -16,6 +16,7 @@ type Props = {
   today: ISODate;
   events: CalendarEvent[];
   isDone: (eventId: string, d: ISODate) => boolean;
+  onToggleDone: (eventId: string, d: ISODate) => void;
   timesFor: (d: ISODate) => PrayerTimes;
   onOpenDay: (d: ISODate) => void;
   onOpenMonth: (d: ISODate) => void;
@@ -52,7 +53,7 @@ export default function CalendarViews(p: Props) {
 
 type Inner = Props & { s: S; theme: Theme };
 
-function Week({ date, today, events, isDone, timesFor, onOpenDay, onEditEvent, s, theme }: Inner) {
+function Week({ date, today, events, isDone, onToggleDone, timesFor, onOpenDay, onEditEvent, s, theme }: Inner) {
   const ws = startOfWeek(date);
   return (
     <>
@@ -101,7 +102,18 @@ function Week({ date, today, events, isDone, timesFor, onOpenDay, onEditEvent, s
                     <Text style={s.itemTitle} numberOfLines={2}>{o.title}</Text>
                     {anchor && <Text style={s.itemMeta}>{anchor}</Text>}
                   </View>
-                  {status && <Text style={[s.itemStatus, status[0] === '✓' && { color: theme.primary }]}>{status}</Text>}
+                  {status && (
+                    <Pressable
+                      onPress={() => onToggleDone(o.eventId, d)}
+                      disabled={d > today}
+                      accessibilityRole="checkbox"
+                      aria-checked={status[0] === '✓'}
+                      accessibilityLabel={`${o.title} fait`}
+                      style={s.itemCheck}
+                    >
+                      <Text style={[s.itemStatus, status[0] === '✓' && { color: theme.primary }]}>{status}</Text>
+                    </Pressable>
+                  )}
                 </Pressable>
               );
             })}
@@ -238,6 +250,7 @@ const makeStyles = (t: Theme) =>
     itemMeta: { fontFamily: fonts.regular, fontSize: 13, color: t.textMuted },
 
     itemStatus: { fontFamily: fonts.bold, fontSize: 14, color: t.textMuted },
+    itemCheck: { minHeight: 44, justifyContent: 'center', paddingLeft: 12 },
     tick: { fontFamily: fonts.bold, fontSize: 12, lineHeight: 12 },
 
     row: { flexDirection: 'row', flexWrap: 'wrap' },

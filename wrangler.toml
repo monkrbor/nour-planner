@@ -6,7 +6,8 @@ compatibility_date = "2026-12-01"
 [assets]
 directory = "./dist"
 binding = "ASSETS"
-not_found_handling = "single-page-application"
+# Fichier absent = vraie erreur 404. Renvoyer index.html à la place d'un ancien script donnait un écran vide.
+not_found_handling = "none"
 run_worker_first = ["/api/*"]
 
 [triggers]

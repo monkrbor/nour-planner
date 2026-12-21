@@ -30,6 +30,15 @@
     <script>
       if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
     </script>
+    <script>
+      // Juste après une mise en ligne, la page peut demander un script pas encore (ou plus) disponible : on recharge, 3 fois au plus.
+      addEventListener('error', function (e) {
+        if (!e.target || e.target.tagName !== 'SCRIPT') return;
+        var n = Number(sessionStorage.getItem('nour.reload') || 0);
+        if (n < 3) { sessionStorage.setItem('nour.reload', n + 1); setTimeout(function () { location.reload(); }, 2000); }
+      }, true);
+      addEventListener('load', function () { if (document.getElementById('root').firstChild) sessionStorage.removeItem('nour.reload'); });
+    </script>
   </head>
   <body>
     <noscript>Active JavaScript pour utiliser Nour Planner.</noscript>

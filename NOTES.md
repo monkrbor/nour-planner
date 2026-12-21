@@ -61,6 +61,7 @@ _Mis à jour le 17 décembre 2026._
   - **Mise en ligne : `npm run deploy`** (export web + widget.js + wrangler). `expo export` seul efface `dist/widget.js`.
   - Vue jour (21 déc.) : `dayBlocks` (`src/domain/anchoring.ts`) place prières et événements ensemble ; ce qui se chevauche se partage la largeur à parts égales, rien n'est recouvert.
   - Paramètres (21 déc.) : `src/screens/SettingsScreen.tsx`, bouton ⚙ en haut à droite (point rouge = rappels à activer). Mosquée, rappels, Ramadan et Jumu'a, calendrier iPhone, widgets, sauvegarde et appareils. L'en-tête ne garde que la date et la prochaine prière.
+  - Écran vide après mise en ligne (21 déc., corrigé) : une ancienne page demandait un script supprimé et recevait index.html. Maintenant vraie 404 (`not_found_handling = "none"`), rechargement automatique (`public/index.html`), nouveau cache `nour-planner-2` rempli avant de supprimer l'ancien.
   - Hégire (18 déc.) : `src/domain/hijri.ts`, calendrier Umm al-Qura du navigateur (peut différer d'un jour de l'annonce en France). Bouton « Ramadan et Jumu'a » des Paramètres : crée Suhour, Iftar (dates du Ramadan sur 5 ans) et Jumu'a (vendredi, 30 min avant le Dhuhr), modifiables.
   - Glisser gauche/droite : période suivante/précédente (PanResponder sur le contenu).
   - Ville sur le web : Open-Meteo (recherche) et BigDataCloud (nom du lieu GPS), gratuits sans clé.

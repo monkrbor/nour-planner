@@ -1,13 +1,21 @@
 // Service worker : app utilisable hors connexion + affichage des rappels envoyés par le serveur.
-const CACHE = 'nour-planner';
+const CACHE = 'nour-planner-2';
 
-self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+// Nouveau cache rempli avant de supprimer l'ancien : l'app reste ouvrable hors connexion pendant le changement.
+self.addEventListener('install', (e) => e.waitUntil(fetch('/').then(savePage).then(() => self.skipWaiting())));
+self.addEventListener('activate', (e) =>
+  e.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
+  ),
+);
 
 // Page : réseau d'abord, mais copie gardée après 3 s (réseau faible) ou hors connexion.
 // Autres fichiers (noms avec empreinte, jamais modifiés) : copie gardée d'abord, sinon réseau.
 // shortcut: les anciennes versions restent dans le cache, quelques Mo par mise en ligne ; les purger si ça grossit.
 async function savePage(res) {
+  if (!res.ok) throw new Error('page indisponible');
   const cache = await caches.open(CACHE);
   // Le script de la page d'abord : une page gardée doit toujours avoir son script, même hors connexion.
   for (const m of (await res.clone().text()).matchAll(/src="(\/_expo\/[^"]+)"/g)) {

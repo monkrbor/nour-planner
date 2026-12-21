@@ -24,7 +24,12 @@ n = adb('shell', 'dumpsys', 'notification', '--noredact').decode('utf8', 'ignore
 found = [l.strip()[:200] for l in n.splitlines() if re.search(r'NotificationRecord.*(nourplanner|chrome)|Test de rappel|tout fonctionne', l)]
 print('\n'.join(found), flush=True)
 adb('shell', 'cmd', 'statusbar', 'expand-notifications'); time.sleep(3); shot('6-notification'); adb('shell', 'cmd', 'statusbar', 'collapse'); time.sleep(2)
-adb('shell', 'input', 'swipe', '500', '1900', '500', '500'); time.sleep(1)
-tap("Plus d'options", 4, False); adb('shell', 'input', 'swipe', '500', '1900', '500', '300'); time.sleep(2); tap('Effacer', 4, False); tap('Effacer.*|OK', 3, False); shot('7-efface')
+# Suivi du jeûne : répondre « Oui » pour aujourd'hui, le compteur passe à 1.
+tap('Paramètres.*', 4, False)
+adb('shell', 'input', 'swipe', '540', '1800', '540', '700'); time.sleep(2)
+tap('Suivi du jeûne'); shot('7-suivi'); tap('Non'); tap('Oui'); time.sleep(2); shot('8-suivi-oui')
+texts = [t for t, _ in nodes() if t]
+fast_ok = any(re.search(r"^1 jour jeûné", t) for t in texts) or any('1' == t for t in texts) and any('jour jeûné' in t for t in texts)
+print('SUIVI DU JEÛNE :', fast_ok, [t for t in texts if 'jeûn' in t][:6], flush=True)
 ok = any('nourplanner' in l for l in found) and any('fonctionne' in l for l in found)
-print('NOTIFICATION AU NOM DE NOUR PLANNER :', ok); sys.exit(0 if ok else 1)
+print('NOTIFICATION AU NOM DE NOUR PLANNER :', ok); sys.exit(0 if ok and fast_ok else 1)

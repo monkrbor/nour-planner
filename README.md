@@ -32,6 +32,7 @@ L'app te montre les heures des 5 prières et ce que tu as à faire dans la journ
 - Tu notes les jours où tu as **jeûné**, et l'app les compte sur l'année hégirienne.
 - Tu choisis tes **jeûnes surérogatoires** (lundi et jeudi, jours blancs, Arafat, Achoura, Chawwal) : le suhour et l'iftar s'ajoutent avec leurs rappels.
 - Le **Ramadan** et la **prière du vendredi** s'ajoutent en un geste.
+- Sur iPhone, des **widgets** : le temps avant la prochaine prière, les 5 horaires avec l'écart avant l'iqama, et ce qui reste à faire.
 
 > [!NOTE]
 > Tu n'as rien à télécharger sur cette page GitHub. N'appuie pas sur le bouton vert « Code » : il sert seulement aux développeurs.
@@ -145,7 +146,8 @@ Exemple : du sport après le Maghreb.
 | Avoir le même agenda sur deux appareils | Premier appareil : ⚙ → Plus d'options → **Mon lien privé**. Deuxième : **Coller un lien** |
 | Montrer l'app à un ami | ⚙ → **Partager l'app** (ton agenda n'est pas partagé) |
 | Avoir les alertes sans internet (iPhone, Mac) | ⚙ → Plus d'options → **Calendrier** |
-| Mettre un widget (iPhone) | [Suis le tuto](https://nour-planner.nour-planner.workers.dev/aide?iphone#widgets) |
+| Régler l'iqama de ma mosquée (+5, +10…) | ⚙ → ligne **Iqama**, touche chaque prière jusqu'au bon écart |
+| Mettre un widget (iPhone) | Avec l'app gratuite Scriptable : choisis **Nour Prière**, **Nour Journée**, **Nour Suivi** ou **Nour Ramadan**. [Suis le tuto](https://nour-planner.nour-planner.workers.dev/aide?iphone#widgets) |
 | Tout effacer | ⚙ → Plus d'options → **Effacer mes données** |
 
 ## Un problème ?

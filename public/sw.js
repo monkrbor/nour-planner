@@ -52,7 +52,7 @@ self.addEventListener('push', (e) => {
   try {
     msg = e.data.json();
   } catch {}
-  e.waitUntil(self.registration.showNotification(msg.title, { body: msg.body, icon: '/icon-192.png', badge: '/icon-192.png' }));
+  e.waitUntil(self.registration.showNotification(msg.title, { body: msg.body, tag: msg.tag, icon: '/icon-192.png', badge: '/icon-192.png' }));
 });
 
 self.addEventListener('notificationclick', (e) => {

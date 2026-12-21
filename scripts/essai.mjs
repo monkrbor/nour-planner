@@ -253,10 +253,12 @@ async function pushRun() {
   await test('Notification de test : reçue par le navigateur', () =>
     a.js("await tap('Paramètres'); await until(() => find('Tester'), 15000); await tap('Tester'); await until(() => /Test envoyé|Test impossible/.test(text()), 15000); if (!text().includes('Test envoyé')) throw new Error('envoi refusé'); const reg = await navigator.serviceWorker.ready; for (let i = 0; i < 40; i++) { const l = await reg.getNotifications(); if (l.length) return l[0].body; await sleep(500); } throw new Error('envoyée mais pas reçue en 20 s')"));
   await test('Rappel programmé : envoyé à l’heure', async () => {
-    const at = await a.js("await tap('Fermer'); const reg = await navigator.serviceWorker.ready; (await reg.getNotifications()).forEach((x) => x.close()); const d = new Date(Date.now() + 70000); d.setSeconds(0, 0); const h = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); await add('Rappel essai', async () => { await tap('Heure fixe'); await write('Heure', h); }); return d.getTime()");
+    const local = /127\.0\.0\.1|localhost/.test(URL_APP);
+    // En ligne : au moins une minute d'avance, pour passer par un réveil du serveur avant l'heure.
+    const at = await a.js(`const ahead = ${local ? 70000 : 130000};` + "await tap('Fermer'); const reg = await navigator.serviceWorker.ready; (await reg.getNotifications()).forEach((x) => x.close()); const d = new Date(Date.now() + ahead); d.setSeconds(0, 0); const h = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); await add('Rappel essai', async () => { await tap('Heure fixe'); await write('Heure', h); }); return d.getTime()");
     await wait(Math.max(0, at - Date.now()) + 1500);
-    if (/127\.0\.0\.1|localhost/.test(URL_APP)) await fetch(`${URL_APP}/__scheduled?cron=*+*+*+*+*`); // en ligne, Cloudflare le fait chaque minute
-    return a.js("const reg = await navigator.serviceWorker.ready; for (let i = 0; i < 60; i++) { const x = (await reg.getNotifications()).find((q) => q.title === 'Rappel essai'); if (x) return x.body; await sleep(500); } throw new Error('pas reçu')");
+    if (local) await fetch(`${URL_APP}/__scheduled?cron=*+*+*+*+*`); // en ligne, Cloudflare le fait chaque minute
+    return a.js("const reg = await navigator.serviceWorker.ready; for (let i = 0; i < 60; i++) { const x = (await reg.getNotifications()).find((q) => q.title === 'Rappel essai'); if (x) return x.body; await sleep(500); } throw new Error('pas reçu')").then((b) => `${b}, ${Math.round((Date.now() - at) / 1000)} s après l'heure`);
   });
   return a.errors;
 }

@@ -252,11 +252,13 @@ export default {
 
   async scheduled(event: { scheduledTime: number }, env: Env): Promise<void> {
     const t = event.scheduledTime;
+    // Cloudflare réveille le serveur à n'importe quelle seconde de la minute : on prend aussi les rappels de la minute qui suit et on attend leur heure.
+    const end = t + 60_000;
     if (t % 86_400_000 < 60_000) await env.DB.prepare('DELETE FROM devices WHERE seen < ?').bind(t - KEEP_MS).run();
     const { results } = await env.DB.prepare(
       'SELECT token, sub, reminders, next_at FROM devices WHERE next_at <= ? AND sub IS NOT NULL ORDER BY next_at LIMIT ?',
-    ).bind(t, MAX_PUSH).all<DueRow>();
-    const plan = planPushes(results, t);
+    ).bind(end, MAX_PUSH).all<DueRow>();
+    const plan = planPushes(results, end);
     if (!plan.length) return;
     // Noté avant l'envoi, en une requête : si l'exécution est coupée, personne ne reçoit le même rappel en boucle.
     await env.DB.prepare(
@@ -267,7 +269,9 @@ export default {
     await Promise.all(
       plan.flatMap((d) =>
         d.send.map(async (r) => {
-          const status = await sendPush(d.sub, JSON.stringify({ title: r.title, body: r.body }), v).catch(() => 0);
+          await new Promise((ok) => setTimeout(ok, r.at - Date.now()));
+          // `tag` : si l'app renvoie ses rappels pendant l'attente, le second envoi remplace le premier au lieu de s'ajouter.
+          const status = await sendPush(d.sub, JSON.stringify({ title: r.title, body: r.body, tag: `${r.at} ${r.title}` }), v).catch(() => 0);
           if (status === 404 || status === 410) gone.add(d.token); // l'appareil s'est désabonné
         }),
       ),

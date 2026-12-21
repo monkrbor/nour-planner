@@ -53,7 +53,7 @@ export function widgetData({ events, done, mosque }: Synced, now: Date) {
     place: mosque.name,
     sunrise: times.sunrise,
     hijri: hijriLabel(today),
-    prayers: PRAYER_ORDER.map((id) => ({ id, label: PRAYER_LABELS[id], time: times[id], past: hhmmToMin(times[id]) <= nowMin, done: isDone(`prayer:${id}`) })),
+    prayers: PRAYER_ORDER.map((id) => ({ id, label: PRAYER_LABELS[id], time: times[id], iqama: mosque.iqama?.[id] ?? null, past: hhmmToMin(times[id]) <= nowMin, done: isDone(`prayer:${id}`) })),
     next: { id: np.id, label: PRAYER_LABELS[np.id], time: npTime, at: dateAt(npDay, hhmmToMin(npTime)) },
     nextEvent,
     agenda,

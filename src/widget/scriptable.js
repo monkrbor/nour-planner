@@ -67,19 +67,20 @@ function chip(parent) {
 
 /** Lieu, compte à rebours, lever du soleil, date hégirienne et les 5 prières ; en grand, ce qui reste à faire. */
 function prayerBoard(w, d, family) {
+  const big = family === 'large'; // en moyen, tout doit tenir sur 158 points de haut
   w.backgroundColor = GREEN;
   const top = w.addStack();
   const place = text(top, d.place, 15, { color: ON_GREEN });
-  place.lineLimit = 2;
+  place.lineLimit = big ? 2 : 1;
   top.addSpacer();
   const right = column(top);
   text(right, `${d.next.label} dans`, 13, { color: ON_GREEN }).rightAlignText();
   const timer = right.addDate(d.next.at);
   timer.applyTimerStyle();
-  timer.font = Font.boldSystemFont(26);
+  timer.font = Font.boldSystemFont(big ? 26 : 22);
   timer.textColor = ON_GREEN;
   timer.rightAlignText();
-  w.addSpacer(8);
+  w.addSpacer(big ? 8 : 4);
 
   const chips = w.addStack();
   const sun = chip(chips);
@@ -93,19 +94,21 @@ function prayerBoard(w, d, family) {
   const date = chip(chips);
   text(date, d.hijri ?? '', 13, { color: ON_GREEN });
   date.addSpacer();
-  w.addSpacer(8);
+  w.addSpacer(big ? 8 : 4);
 
   const prayers = w.addStack();
+  const iqama = d.prayers.some((p) => p.iqama != null);
   d.prayers.forEach((p, i) => {
     if (i) prayers.addSpacer();
     const isNext = p.id === d.next.id && !p.past;
     const c = column(prayers);
-    c.setPadding(3, 6, 3, 6);
+    c.setPadding(big ? 3 : 1, 6, big ? 3 : 1, 6);
     c.cornerRadius = 8;
     if (isNext) c.backgroundColor = VEIL;
     const style = { color: ON_GREEN, opacity: p.past && !isNext ? 0.65 : 1 };
     text(c, (p.done ? '✓ ' : '') + p.label, 12, style).centerAlignText();
     text(c, p.time, 17, { ...style, bold: true }).centerAlignText();
+    if (iqama) text(c, p.iqama == null ? ' ' : `+${p.iqama}`, 13, style).centerAlignText();
   });
   if (family !== 'large') return;
 

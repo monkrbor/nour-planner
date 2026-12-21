@@ -7,7 +7,7 @@ import { formatShortDate, minToHHmm, toISODate } from '../domain/dates';
 import { FASTS, hasFast, hijriLabel, ISLAMIC_IDS, islamicEvents, nextFast, toggleFast } from '../domain/hijri';
 import type { MosqueSettings } from '../domain/prayerCalc';
 import type { Reminder } from '../domain/reminders';
-import type { CalendarEvent } from '../domain/types';
+import { PRAYER_LABELS, PRAYER_ORDER, type CalendarEvent } from '../domain/types';
 import { addToCalendar, device, enableNotifications, forgetDevice, openGuide, testReminder, type ScheduleResult } from '../notifications';
 import { fonts, useTheme, type Theme } from '../theme/theme';
 import { haptic, Pressable } from '../ui/motion';
@@ -15,6 +15,7 @@ import { widgetLoader } from '../widget/loader';
 
 type Props = {
   mosque: MosqueSettings;
+  updateMosque: (fn: (m: MosqueSettings) => MosqueSettings) => void;
   onOpenMosque: () => void;
   onOpenFasts: () => void;
   events: CalendarEvent[];
@@ -123,6 +124,24 @@ export default function SettingsScreen(p: Props) {
 
           <Row s={s} title="Horaires de prière" text={p.mosque.name}>
             <Action s={s} label={p.mosque.configured ? 'Modifier' : 'Choisir'} onPress={p.onOpenMosque} />
+          </Row>
+
+          <Row s={s} title="Iqama" text="Minutes entre l'adhan et l'iqama à ta mosquée, affichées dans le widget. Touche une prière : +5 à chaque fois, jusqu'à +30, puis plus rien.">
+            {PRAYER_ORDER.map((id) => {
+              const n = p.mosque.iqama?.[id];
+              return (
+                <Action
+                  key={id}
+                  s={s}
+                  label={`${PRAYER_LABELS[id]} ${n == null ? '–' : `+${n}`}`}
+                  onPress={() => {
+                    const next = n == null ? 5 : n >= 30 ? null : n + 5;
+                    p.updateMosque((m) => ({ ...m, iqama: { ...m.iqama, [id]: next ?? undefined } }));
+                    haptic.select();
+                  }}
+                />
+              );
+            })}
           </Row>
 
           <Row s={s} title="Rappels" text={msg.reminders ?? reminderText} alert={p.scheduled === false}>

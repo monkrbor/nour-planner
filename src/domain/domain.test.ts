@@ -103,6 +103,9 @@ describe('ancrage aux prières', () => {
     // Ichaa tardive : borné pour rester dans la journée (23:30 – 00:00).
     const [o] = occurrencesForDay([ev], MON, summer);
     expect([minToHHmm(o.startMin), o.endMin]).toEqual(['23:30', 1440]);
+    // Heure fixe tard le soir : le début ne bouge pas (le rappel part à 23:45), la fin est coupée à minuit.
+    const late = occurrencesForDay([{ ...ev, timing: { type: 'fixed', time: '23:45' } }], MON, times)[0];
+    expect([minToHHmm(late.startMin), late.endMin]).toEqual(['23:45', 1440]);
   });
 });
 

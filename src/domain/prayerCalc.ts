@@ -1,7 +1,7 @@
 import { CalculationMethod, CalculationParameters, Coordinates, PrayerTimes as AdhanTimes } from 'adhan';
 import type { MawaqitCalendar } from '../data/mawaqit';
 import { minToHHmm, parseISODate } from './dates';
-import type { ISODate, PrayerTimes } from './types';
+import type { ISODate, PrayerId, PrayerTimes } from './types';
 
 /** Calcul de secours (ville ou position), méthode choisie d'après le pays : l'utilisateur ne règle jamais de degrés. */
 const METHODS = {
@@ -32,6 +32,8 @@ export interface MosqueSettings {
   fetchedMonth?: string;
   /** false tant que l'utilisateur n'a rien choisi. */
   configured?: boolean;
+  /** Minutes entre l'adhan et l'iqama, réglées à la main : la page Mawaqit ne les donne plus. Perdues au changement de lieu. */
+  iqama?: Partial<Record<PrayerId, number>>;
 }
 
 export const DEFAULT_MOSQUE: MosqueSettings = { name: 'Paris (par défaut)', lat: 48.8566, lng: 2.3522, method: 'uoif' };

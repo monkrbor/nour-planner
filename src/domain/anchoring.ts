@@ -46,9 +46,10 @@ export function occurrencesForDay(
     const timing = o.timing ?? ev.timing;
     const durationMin = o.durationMin ?? ev.durationMin;
     // Bornée à la journée (ex. « après l'Ichaa » en été) : l'événement reste visible ce jour-là.
+    // Un début choisi avant minuit n'est jamais avancé (23:45 reste 23:45, rappel compris) : seule la fin est coupée.
     // shortcut: les événements qui passent minuit seront gérés avec les vues multi-jours.
     const raw = resolveStartMin(timing, durationMin, prayers, prayerBlockMin);
-    const startMin = Math.min(Math.max(0, raw), 1440 - Math.min(durationMin, 1440));
+    const startMin = raw >= 1440 ? 1440 - Math.min(durationMin, 1440) : Math.max(0, raw);
     out.push({
       eventId: ev.id,
       date,

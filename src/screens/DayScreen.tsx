@@ -523,6 +523,7 @@ export default function DayScreen() {
       {settingsOpen && mosque && events && (
         <SettingsScreen
           mosque={mosque}
+          updateMosque={updateMosque}
           onOpenMosque={() => {
             setSettingsOpen(false);
             setMosqueOpen(true);

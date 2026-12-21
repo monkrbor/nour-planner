@@ -1,5 +1,7 @@
 # Nour Planner — Plan d'architecture
 
+> Plan de départ, gardé pour mémoire. L'app réelle est plus simple (web-app, Cloudflare Workers et D1, pas de compte) : voir [README.md](README.md) et [NOTES.md](NOTES.md).
+
 Calendrier personnel gratuit, organisé autour des cinq prières. iOS + Android, interface en français, mode clair et mode sombre.
 
 ---

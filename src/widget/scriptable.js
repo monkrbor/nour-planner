@@ -125,12 +125,10 @@ const WIDGETS = {
 
   suivi(w, d, family) {
     const tracked = d.agenda.filter((e) => e.tracked);
-    const prayed = d.prayers.filter((p) => p.done).length;
     text(w, "Suivi d'aujourd'hui", 12, { color: MUTED });
-    text(w, `${tracked.filter((e) => e.done).length} sur ${tracked.length}`, 24, { bold: true, color: PRIMARY });
-    text(w, `Prières : ${prayed} sur 5`, 13);
+    if (tracked.length) text(w, `${tracked.filter((e) => e.done).length} sur ${tracked.length}`, 24, { bold: true, color: PRIMARY });
     w.addSpacer(6);
-    if (tracked.length) eventRows(w, tracked, family === 'large' ? 9 : 2, family !== 'small');
+    if (tracked.length) eventRows(w, tracked, family === 'large' ? 9 : 3, family !== 'small');
     else text(w, family === 'small' ? 'Aucun suivi' : "Active le suivi d'un événement dans l'app", 12, { color: MUTED });
   },
 

@@ -34,6 +34,7 @@ export default function SettingsScreen(p: Props) {
   /** Retour affiché sous la ligne touchée. */
   const [msg, setMsg] = useState<Record<string, string>>({});
   const say = (id: string, text: string) => setMsg((m) => ({ ...m, [id]: text }));
+  const [more, setMore] = useState(false);
   const today = toISODate(new Date());
 
   async function share(id: string, url: string, copied: string) {
@@ -141,7 +142,13 @@ export default function SettingsScreen(p: Props) {
               <Row s={s} title="Partager l'app" text={msg.share ?? "Fais découvrir Nour Planner. Ton agenda n'est pas partagé."}>
                 <Action s={s} label="Partager" onPress={() => share('share', location.origin, "Adresse de l'app copiée.")} />
               </Row>
-              {apple && (
+              {!more && (
+                <Pressable onPress={() => setMore(true)} accessibilityRole="button" style={s.more}>
+                  <Text style={s.title}>Plus d'options</Text>
+                  <Text style={s.text}>{apple ? 'Widgets, calendrier, autres appareils, confidentialité' : 'Autres appareils, confidentialité'}</Text>
+                </Pressable>
+              )}
+              {more && apple && (
                 <>
                   <Row s={s} title="Calendrier de l'iPhone" text="Tes événements et leurs alertes, même sans internet. À ajouter une seule fois.">
                     <Action s={s} label="Ajouter" onPress={addToCalendar} />
@@ -151,6 +158,8 @@ export default function SettingsScreen(p: Props) {
                   </Row>
                 </>
               )}
+              {more && (
+              <>
               <Row s={s} title="Mes appareils" text={msg.sync ?? 'Ton agenda est sauvegardé automatiquement. Ce lien le retrouve sur un autre appareil. Garde-le pour toi : il ouvre tout ton agenda.'}>
                 <Action s={s} label="Mon lien privé" onPress={() => share('sync', linkUrl(), "Lien copié. Sur l'autre appareil, touche « Coller un lien ».")} />
                 <Action s={s} label="Coller un lien" onPress={pasteLink} />
@@ -165,6 +174,8 @@ export default function SettingsScreen(p: Props) {
               >
                 <Action s={s} label="Effacer mes données" onPress={erase} />
               </Row>
+              </>
+              )}
             </>
           )}
         </ScrollView>
@@ -209,6 +220,7 @@ const makeStyles = (t: Theme) =>
     link: { fontFamily: fonts.regular, fontSize: 16, color: t.primary },
     topTitle: { fontFamily: fonts.bold, fontSize: 17, letterSpacing: -0.2, color: t.text },
     row: { paddingVertical: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.border },
+    more: { minHeight: 56, paddingVertical: 16 },
     title: { fontFamily: fonts.bold, fontSize: 17, color: t.text },
     text: { fontFamily: fonts.regular, fontSize: 15, color: t.textMuted, marginTop: 4 },
     alert: { color: t.now },

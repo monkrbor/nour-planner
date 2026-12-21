@@ -22,6 +22,8 @@ type Props = {
   date: ISODate;
   /** Prière touchée sur la timeline : pré-sélectionnée en création. */
   prayer?: PrayerId;
+  /** Heure touchée sur la timeline (création). */
+  time?: string;
   /** Fait ce jour-là ? Absent si l'événement n'est pas suivi ou si le jour n'est pas encore venu. */
   done?: boolean;
   onToggleDone: () => void;
@@ -41,7 +43,11 @@ const PICKABLE_DAYS = 28;
 type When = 'fixed' | 'before' | 'after';
 type RepeatKind = Draft['recurrence']['kind'];
 
-export default function EventForm({ event, date, prayer: presetPrayer, done, onToggleDone, onSave, onDelete, onClose }: Props) {
+const REPEATS: Record<RepeatKind, string> = {
+  none: 'Jamais', daily: 'Tous les jours', weekly: 'Certains jours', monthly: 'Tous les mois', dates: 'Dates précises',
+};
+
+export default function EventForm({ event, date, prayer: presetPrayer, time: presetTime, done, onToggleDone, onSave, onDelete, onClose }: Props) {
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
   const insets = useSafeAreaInsets();
@@ -54,8 +60,8 @@ export default function EventForm({ event, date, prayer: presetPrayer, done, onT
 
   const [scope, setScope] = useState<Scope>('occurrence');
   const [title, setTitle] = useState(init.title ?? '');
-  const [when, setWhen] = useState<When>(t ? (t.type === 'fixed' ? 'fixed' : t.position) : 'after');
-  const [time, setTime] = useState(t?.type === 'fixed' ? t.time : '18:00');
+  const [when, setWhen] = useState<When>(t ? (t.type === 'fixed' ? 'fixed' : t.position) : presetTime ? 'fixed' : 'after');
+  const [time, setTime] = useState(t?.type === 'fixed' ? t.time : (presetTime ?? '18:00'));
   const [prayer, setPrayer] = useState<PrayerId>(t?.type === 'prayer' ? t.prayer : (presetPrayer ?? 'maghrib'));
   const [offset, setOffset] = useState(t?.type === 'prayer' ? t.offsetMin : 0);
   const [duration, setDuration] = useState(init.durationMin ?? 30);
@@ -67,7 +73,7 @@ export default function EventForm({ event, date, prayer: presetPrayer, done, onT
   const [dates, setDates] = useState<ISODate[]>(rec.kind === 'dates' ? rec.dates : [date]);
   const [color, setColor] = useState<EventColor | undefined>(event?.color);
   const [tracked, setTracked] = useState(!!event?.tracked);
-  const [more, setMore] = useState(false);
+  const [open, setOpen] = useState<string | null>(null); // ligne dépliée
   const [error, setError] = useState<string | null>(null);
 
   const editing = !!event;
@@ -105,6 +111,7 @@ export default function EventForm({ event, date, prayer: presetPrayer, done, onT
   }
 
   const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+  const line = (title: string) => ({ title, s, open: open === title, onPress: () => setOpen(open === title ? null : title) });
   const art = (p: PrayerId) => (/^[AEIOUÉÈ]/i.test(PRAYER_LABELS[p]) ? "l'" : 'le ');
 
   return (
@@ -132,9 +139,9 @@ export default function EventForm({ event, date, prayer: presetPrayer, done, onT
           )}
 
           {recurring && (
-            <Section title="Appliquer à" s={s}>
+            <Section title="Modifier" s={s}>
               <Chips s={s}>
-                <Chip s={s} label="Cet événement seulement" on={scope === 'occurrence'} onPress={() => setScope('occurrence')} />
+                <Chip s={s} label="Ce jour seulement" on={scope === 'occurrence'} onPress={() => setScope('occurrence')} />
                 <Chip s={s} label="Toute la série" on={scope === 'series'} onPress={() => setScope('series')} />
               </Chips>
             </Section>
@@ -157,8 +164,8 @@ export default function EventForm({ event, date, prayer: presetPrayer, done, onT
 
           <Section title="Quand" s={s}>
             <Chips s={s}>
-              <Chip s={s} label="Après une prière" on={when === 'after'} onPress={() => setWhen('after')} />
-              <Chip s={s} label="Avant une prière" on={when === 'before'} onPress={() => setWhen('before')} />
+              <Chip s={s} label="Après prière" on={when === 'after'} onPress={() => setWhen('after')} />
+              <Chip s={s} label="Avant prière" on={when === 'before'} onPress={() => setWhen('before')} />
               <Chip s={s} label="Heure fixe" on={when === 'fixed'} onPress={() => setWhen('fixed')} />
             </Chips>
             {when === 'fixed' && Platform.OS === 'web' ? (
@@ -206,97 +213,89 @@ export default function EventForm({ event, date, prayer: presetPrayer, done, onT
             )}
           </Section>
 
-          <Section title="Durée" s={s}>
-            <Chips s={s}>
-              {DURATIONS.map((d) => (
-                <Chip key={d} s={s} label={formatDuration(d)} on={duration === d} onPress={() => setDuration(d)} />
-              ))}
-            </Chips>
-          </Section>
-
-          {seriesFields && (
-            <Section title="Répétition" s={s}>
+          <View style={s.lines}>
+            <Line {...line('Durée')} value={formatDuration(duration)}>
               <Chips s={s}>
-                <Chip s={s} label="Aucune" on={repeat === 'none'} onPress={() => setRepeat('none')} />
-                <Chip s={s} label="Tous les jours" on={repeat === 'daily'} onPress={() => setRepeat('daily')} />
-                <Chip s={s} label="Certains jours" on={repeat === 'weekly'} onPress={() => setRepeat('weekly')} />
-                <Chip s={s} label="Tous les mois" on={repeat === 'monthly'} onPress={() => setRepeat('monthly')} />
-                <Chip s={s} label="Dates précises" on={repeat === 'dates'} onPress={() => setRepeat('dates')} />
+                {DURATIONS.map((d) => (
+                  <Chip key={d} s={s} label={formatDuration(d)} on={duration === d} onPress={() => setDuration(d)} />
+                ))}
               </Chips>
-              {repeat === 'weekly' && (
+            </Line>
+
+            {seriesFields && (
+              <Line
+                {...line('Répéter')}
+                value={
+                  repeat === 'weekly' ? WEEKDAYS.filter((d) => weekdays.includes(d)).map((d) => WEEKDAY_LABELS[d]).join(', ') || 'Choisis un jour'
+                  : repeat === 'dates' ? `${dates.length} date${dates.length > 1 ? 's' : ''}`
+                  : REPEATS[repeat]
+                }
+              >
                 <Chips s={s}>
-                  {WEEKDAYS.map((d) => (
-                    <Chip key={d} s={s} label={WEEKDAY_LABELS[d]} on={weekdays.includes(d)} onPress={() => setWeekdays(toggle(weekdays, d))} checkbox />
+                  {(Object.keys(REPEATS) as RepeatKind[]).map((k) => (
+                    <Chip key={k} s={s} label={REPEATS[k]} on={repeat === k} onPress={() => setRepeat(k)} />
                   ))}
                 </Chips>
-              )}
-              {repeat === 'dates' && (
-                <Chips s={s}>
-                  {Array.from({ length: PICKABLE_DAYS }, (_, i) => addDays(startDate, i)).map((d) => (
-                    <Chip key={d} s={s} label={formatShortDate(d)} on={dates.includes(d)} onPress={() => setDates(toggle(dates, d))} checkbox />
-                  ))}
-                </Chips>
-              )}
-            </Section>
-          )}
+                {repeat === 'weekly' && (
+                  <Chips s={s}>
+                    {WEEKDAYS.map((d) => (
+                      <Chip key={d} s={s} label={WEEKDAY_LABELS[d]} on={weekdays.includes(d)} onPress={() => setWeekdays(toggle(weekdays, d))} checkbox />
+                    ))}
+                  </Chips>
+                )}
+                {repeat === 'dates' && (
+                  <Chips s={s}>
+                    {Array.from({ length: PICKABLE_DAYS }, (_, i) => addDays(startDate, i)).map((d) => (
+                      <Chip key={d} s={s} label={formatShortDate(d)} on={dates.includes(d)} onPress={() => setDates(toggle(dates, d))} checkbox />
+                    ))}
+                  </Chips>
+                )}
+              </Line>
+            )}
 
-          {more ? (
-            <>
-              <Section title="Rappels" s={s}>
-                <Chips s={s}>
-                  {REMINDERS.map((m) => (
-                    <Chip key={m} s={s} label={m === 0 ? "À l'heure" : `${m} min avant`} on={reminders.includes(m)} onPress={() => setReminders(toggle(reminders, m))} checkbox />
-                  ))}
-                </Chips>
-              </Section>
+            <Line
+              {...line('Rappel')}
+              value={[...reminders].sort((a, b) => b - a).map((m) => (m === 0 ? "à l'heure" : `${m} min avant`)).join(', ') || 'Aucun'}
+            >
+              <Chips s={s}>
+                {REMINDERS.map((m) => (
+                  <Chip key={m} s={s} label={m === 0 ? "À l'heure" : `${m} min avant`} on={reminders.includes(m)} onPress={() => setReminders(toggle(reminders, m))} checkbox />
+                ))}
+              </Chips>
+            </Line>
 
-              <Section title="Suivi" s={s}>
-                <Chips s={s}>
-                  <Chip s={s} label={tracked ? '✓ Suivi activé' : 'Activer le suivi'} on={tracked} onPress={() => setTracked(!tracked)} checkbox />
-                </Chips>
-                <Text style={s.hint}>
-                  Tu pourras cocher si c'est fait et le voir dans ton calendrier.{recurring ? ' Vaut pour toute la série.' : ''}
-                </Text>
-              </Section>
+            {seriesFields && (
+              <Line {...line('Couleur')} value={color ? theme.event[color].label : 'Aucune'}>
+                <View style={s.chips}>
+                  {[undefined, ...EVENT_COLORS].map((c) => {
+                    const on = color === c;
+                    return (
+                      <Pressable
+                        key={c ?? 'aucune'}
+                        onPress={() => setColor(c)}
+                        accessibilityRole="radio"
+                        accessibilityLabel={c ? theme.event[c].label : 'Aucune couleur'}
+                        accessibilityState={{ selected: on }}
+                        style={({ pressed }) => [
+                          s.swatch,
+                          { backgroundColor: c ? theme.event[c].edge : theme.surface },
+                          on && s.swatchOn,
+                          pressed && { opacity: 0.7 },
+                        ]}
+                      >
+                        <Text style={[s.swatchMark, { color: c ? theme.bg : theme.textMuted }]}>{on ? '✓' : c ? '' : '∅'}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </Line>
+            )}
 
-              {seriesFields && (
-                <Section title="Couleur" s={s}>
-                  <View style={s.chips}>
-                    {[undefined, ...EVENT_COLORS].map((c) => {
-                      const on = color === c;
-                      return (
-                        <Pressable
-                          key={c ?? 'aucune'}
-                          onPress={() => setColor(c)}
-                          accessibilityRole="radio"
-                          accessibilityLabel={c ? theme.event[c].label : 'Aucune couleur'}
-                          accessibilityState={{ selected: on }}
-                          style={({ pressed }) => [
-                            s.swatch,
-                            { backgroundColor: c ? theme.event[c].edge : theme.surface },
-                            on && s.swatchOn,
-                            pressed && { opacity: 0.7 },
-                          ]}
-                        >
-                          <Text style={[s.swatchMark, { color: c ? theme.bg : theme.textMuted }]}>{on ? '✓' : c ? '' : '∅'}</Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                </Section>
-              )}
-            </>
-          ) : (
-            <Pressable onPress={() => setMore(true)} accessibilityRole="button" style={s.more}>
-              <Text style={s.moreText}>Rappels, suivi, couleur</Text>
-              <Text style={s.moreHint}>
-                {[
-                  reminders.length ? [...reminders].sort((a, b) => b - a).map((m) => (m === 0 ? "à l'heure" : `${m} min avant`)).join(', ') : 'aucun rappel',
-                  tracked && 'suivi activé',
-                ].filter(Boolean).join(' · ')}
-              </Text>
+            <Pressable onPress={() => setTracked(!tracked)} accessibilityRole="checkbox" aria-checked={tracked} style={s.lineHead}>
+              <Text style={s.lineTitle}>Cocher quand c'est fait</Text>
+              <Text style={[s.lineValue, tracked && { color: theme.primary, fontFamily: fonts.bold }]}>{tracked ? '✓ Oui' : 'Non'}</Text>
             </Pressable>
-          )}
+          </View>
 
           {error && (
             <Text style={s.error} accessibilityRole="alert" accessibilityLiveRegion="assertive">
@@ -309,14 +308,19 @@ export default function EventForm({ event, date, prayer: presetPrayer, done, onT
           </Pressable>
 
           {editing && (
+            <Pressable onPress={() => onDelete(recurring ? 'occurrence' : 'series')} accessibilityRole="button" style={({ pressed }) => [s.danger, pressed && { opacity: 0.7 }]}>
+              <Text style={s.dangerText}>{recurring ? 'Supprimer ce jour seulement' : 'Supprimer'}</Text>
+            </Pressable>
+          )}
+          {recurring && (
             <Pressable
-              onPress={() => onDelete(recurring ? scope : 'series')}
+              onPress={() => {
+                if (Platform.OS !== 'web' || window.confirm(`Supprimer toute la série « ${event.title} » ?`)) onDelete('series');
+              }}
               accessibilityRole="button"
               style={({ pressed }) => [s.danger, pressed && { opacity: 0.7 }]}
             >
-              <Text style={s.dangerText}>
-                {recurring ? (scope === 'series' ? 'Supprimer toute la série' : 'Supprimer cet événement seulement') : 'Supprimer'}
-              </Text>
+              <Text style={s.dangerText}>Supprimer toute la série</Text>
             </Pressable>
           )}
         </ScrollView>
@@ -332,6 +336,20 @@ function Section({ title, children, s }: { title: string; children: ReactNode; s
     <View style={s.section}>
       <Text style={s.sectionTitle}>{title}</Text>
       {children}
+    </View>
+  );
+}
+
+/** Réglage sur une ligne : sa valeur, et les choix quand on la touche. */
+function Line({ title, value, open, onPress, children, s }: { title: string; value: string; open: boolean; onPress: () => void; children: ReactNode; s: S }) {
+  return (
+    <View style={s.line}>
+      <Pressable onPress={onPress} accessibilityRole="button" aria-expanded={open} style={s.lineHead}>
+        <Text style={s.lineTitle}>{title}</Text>
+        <Text style={s.lineValue} numberOfLines={1}>{value}</Text>
+        <Text style={[s.lineArrow, open && { transform: [{ rotate: '90deg' }] }]}>›</Text>
+      </Pressable>
+      {open && <View style={s.lineBody}>{children}</View>}
     </View>
   );
 }
@@ -386,9 +404,13 @@ const makeStyles = (t: Theme) =>
     },
     timeInput: { marginTop: 10, width: 110, textAlign: 'center' },
     hint: { fontFamily: fonts.regular, fontSize: 14, color: t.textMuted, marginTop: 10, marginBottom: 6 },
-    more: { minHeight: 56, marginBottom: 16, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: t.border, justifyContent: 'center' },
-    moreText: { fontFamily: fonts.bold, fontSize: 15, color: t.primary },
-    moreHint: { fontFamily: fonts.regular, fontSize: 14, color: t.textMuted, marginTop: 2 },
+    lines: { marginBottom: 20, borderRadius: 12, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface },
+    line: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.border },
+    lineHead: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 50, paddingHorizontal: 14 },
+    lineTitle: { fontFamily: fonts.bold, fontSize: 16, color: t.text },
+    lineValue: { flex: 1, textAlign: 'right', fontFamily: fonts.regular, fontSize: 15, color: t.textMuted },
+    lineArrow: { fontSize: 22, lineHeight: 24, color: t.primary, width: 16, textAlign: 'center' },
+    lineBody: { paddingHorizontal: 12, paddingBottom: 12, gap: 8 },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 2 },
     chip: {
       minHeight: 44,

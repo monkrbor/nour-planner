@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Animated, PanResponder, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, PanResponder, Platform, Pressable as RNPressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { haptic, Pressable, reduceMotion, spring } from '../ui/motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -53,7 +53,7 @@ export default function DayScreen() {
   const [date, setDate] = useState(() => toISODate(new Date()));
   const [view, setView] = useState<ViewId>('jour');
   const [events, updateEvents] = useEvents();
-  const [form, setForm] = useState<{ event?: CalendarEvent; date: ISODate; prayer?: PrayerId } | null>(null);
+  const [form, setForm] = useState<{ event?: CalendarEvent; date: ISODate; prayer?: PrayerId; time?: string } | null>(null);
   const [mosque, updateMosque] = useMosque();
   const [mosqueOpen, setMosqueOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -177,7 +177,7 @@ export default function DayScreen() {
         scheduled === 'install' && needsInstall() && {
           id: 'installer', text: "Pour les rappels : Partager → « Sur l'écran d'accueil », puis ouvre l'app depuis son icône.", label: null, act: null,
         },
-        events?.length === 0 && { id: 'premier', text: 'Touche + pour ajouter ton premier événement, ou une prière pour le placer juste après.', label: null, act: null },
+        events?.length === 0 && { id: 'premier', text: 'Touche une heure ou une prière pour ajouter ton premier événement.', label: null, act: null },
       ].find((x) => x && hiddenTips && !hiddenTips.includes(x.id));
   const canCheck = date <= today && !!done;
   const isDone = (id: string, d = date) => !!done?.[d]?.includes(id);
@@ -361,6 +361,19 @@ export default function DayScreen() {
             </View>
           ))}
 
+          {/* Toucher une heure vide : nouvel événement à cette demi-heure (le bouton + fait pareil pour les lecteurs d'écran). */}
+          <RNPressable
+            aria-hidden
+            focusable={false}
+            disabled={!events}
+            onPress={(e) => {
+              const n = e.nativeEvent as unknown as { locationY?: number; offsetY?: number };
+              const min = Math.floor((n.offsetY ?? n.locationY ?? 0) / PX_PER_MIN / 30) * 30;
+              setForm({ date, time: minToHHmm(Math.min(Math.max(min, 0), 23 * 60 + 30)) });
+            }}
+            style={s.slots}
+          />
+
           {/* Ligne « maintenant », derrière les cartes pour ne pas barrer leur texte */}
           {isToday && (
             <View
@@ -517,6 +530,7 @@ export default function DayScreen() {
           event={form.event}
           date={form.date}
           prayer={form.prayer}
+          time={form.time}
           done={form.event?.tracked && form.date <= today ? isDone(form.event.id, form.date) : undefined}
           onToggleDone={() => toggle(form.event!.id, form.date)}
           onSave={save}
@@ -612,6 +626,7 @@ const makeStyles = (t: Theme) =>
     },
     hourLine: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: t.hourLine },
 
+    slots: { position: 'absolute', top: 0, bottom: 0, left: GUTTER, right: 0 },
     blocksLayer: { position: 'absolute', top: 0, bottom: 0, left: GUTTER, right: 8 },
     blockWrap: { position: 'absolute', paddingRight: 3 },
     narrow: { paddingHorizontal: 6 },

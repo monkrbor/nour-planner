@@ -1,0 +1,30 @@
+import re, subprocess, time, sys
+def adb(*a): return subprocess.run(['adb', *a], capture_output=True).stdout
+def shot(n): open(f'out/{n}.png', 'wb').write(adb('exec-out', 'screencap', '-p'))
+def nodes():
+    adb('shell', 'uiautomator', 'dump', '/sdcard/u.xml')
+    x = adb('shell', 'cat', '/sdcard/u.xml').decode('utf8', 'ignore')
+    for m in re.finditer(r'<node [^>]*>', x):
+        g = lambda k: re.search(rf' {k}="([^"]*)"', m[0])[1]
+        yield g('text') or g('content-desc'), [int(v) for v in re.findall(r'\d+', g('bounds'))]
+def tap(label, tries=12, must=True):
+    for _ in range(tries):
+        for t, b in nodes():
+            if re.fullmatch(label, t.replace('&#39;', "'").replace('&apos;', "'")) and b[3] > b[1]:
+                adb('shell', 'input', 'tap', str((b[0]+b[2])//2), str((b[1]+b[3])//2)); print('touché :', t, flush=True); time.sleep(3); return True
+        time.sleep(2)
+    print('ABSENT :', label, [t for t, _ in nodes() if t][:40], flush=True)
+    if must: shot('echec'); sys.exit(1)
+adb('shell', 'monkey', '-p', 'app.nourplanner', '-c', 'android.intent.category.LAUNCHER', '1')
+time.sleep(20); shot('1-ouverture')
+tap('Plus tard'); tap('Paramètres.*'); shot('2-parametres')
+tap('Activer'); shot('3-demande'); tap('Allow|Autoriser', 6, False); tap('Allow|Autoriser', 2, False); shot('4-active')
+tap('Tester'); time.sleep(12); shot('5-teste')
+n = adb('shell', 'dumpsys', 'notification', '--noredact').decode('utf8', 'ignore')
+found = [l.strip()[:200] for l in n.splitlines() if re.search(r'NotificationRecord.*(nourplanner|chrome)|Test de rappel|tout fonctionne', l)]
+print('\n'.join(found), flush=True)
+adb('shell', 'cmd', 'statusbar', 'expand-notifications'); time.sleep(3); shot('6-notification'); adb('shell', 'cmd', 'statusbar', 'collapse'); time.sleep(2)
+adb('shell', 'input', 'swipe', '500', '1900', '500', '500'); time.sleep(1)
+tap("Plus d'options", 4, False); adb('shell', 'input', 'swipe', '500', '1900', '500', '300'); time.sleep(2); tap('Effacer', 4, False); tap('Effacer.*|OK', 3, False); shot('7-efface')
+ok = any('nourplanner' in l for l in found) and any('fonctionne' in l for l in found)
+print('NOTIFICATION AU NOM DE NOUR PLANNER :', ok); sys.exit(0 if ok else 1)

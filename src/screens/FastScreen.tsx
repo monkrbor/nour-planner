@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { fasted, type Done } from '../domain/done';
+import { fastAnswer, fasted, type Done } from '../domain/done';
 import { formatLongDate, parseISODate } from '../domain/dates';
 import { hijriDay, hijriLabel, hijriMonthDays } from '../domain/hijri';
 import type { ISODate } from '../domain/types';
@@ -32,7 +32,7 @@ export default function FastScreen(p: Props) {
   const year = hijriDay(p.today)!.year;
   const count = Object.keys(p.done).filter((d) => d <= p.today && fasted(p.done, d) && hijriDay(d)?.year === year).length;
   const blanks = (parseISODate(days[0]).getDay() + 6) % 7;
-  const answer = fasted(p.done, day);
+  const answer = fastAnswer(p.done, day);
   const go = (n: number) => {
     const next = month + n;
     setMonth(next);

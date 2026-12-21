@@ -21,12 +21,16 @@ export const toggleDone = (done: Done, date: ISODate, id: string, today: ISODate
 
 /** Jeûne marqué dans le suivi ; un iftar coché (Ramadan ou jeûne choisi) compte aussi. */
 const FASTED = 'jeune';
+const NOT_FASTED = 'jeune-non';
 const isFast = (id: string) => id === FASTED || id === 'iftar' || id.startsWith('iftar-');
 export const fasted = (done: Done, date: ISODate) => !!done[date]?.some(isFast);
+/** Réponse donnée pour ce jour : true, false, ou null si rien n'est noté. */
+export const fastAnswer = (done: Done, date: ISODate): boolean | null =>
+  fasted(done, date) ? true : done[date]?.includes(NOT_FASTED) ? false : null;
 
 /** Réponse à « As-tu jeûné ce jour-là ? ». « Non » décoche aussi l'iftar de ce jour. */
 export const setFasted = (done: Done, date: ISODate, yes: boolean, today: ISODate): Done =>
-  setDay(done, date, (ids) => [...ids.filter((x) => !isFast(x)), ...(yes ? [FASTED] : [])], today);
+  setDay(done, date, (ids) => [...ids.filter((x) => !isFast(x) && x !== NOT_FASTED), yes ? FASTED : NOT_FASTED], today);
 
 /** Fois de suite où `id` a été fait, sur les jours où il a lieu. Pas encore fait aujourd'hui : la série continue. */
 export function streak(done: Done, id: string, today: ISODate, occurs: (d: ISODate) => boolean): number {

@@ -11,11 +11,8 @@ function make(opts: Intl.DateTimeFormatOptions) {
     return null;
   }
 }
-const long = make({ day: 'numeric', month: 'long', year: 'numeric' });
 const num = make({ day: 'numeric', month: 'numeric', year: 'numeric' });
 
-/** « 8 rajab 1448 », ou null. */
-export const hijriLabel = (date: ISODate) => long?.format(parseISODate(date)).replace(/\s*AH$/, '') ?? null;
 
 /** Jour, mois (1 … 12 ; 9 = Ramadan) et année hégiriens, ou null. */
 export function hijriDay(date: ISODate): { day: number; month: number; year: number } | null {
@@ -37,6 +34,15 @@ export function hijriMonthDays(date: ISODate, offset = 0): ISODate[] {
 }
 
 export const hijriMonth = (date: ISODate): number | null => hijriDay(date)?.month ?? null;
+
+// Noms écrits par l'app : le Chrome d'Android calcule bien le calendrier, mais affiche les mois grégoriens (« juillet 1448 av. J.-C. »).
+const MONTHS = ['mouharram', 'safar', 'rabia al-awal', 'rabia ath-thani', 'joumada al-oula', 'joumada ath-thania', 'rajab', 'chaabane', 'ramadan', 'chawwal', "dhou al-qi'da", 'dhou al-hijja'];
+
+/** « 12 rajab 1448 », ou null. */
+export function hijriLabel(date: ISODate): string | null {
+  const h = hijriDay(date);
+  return h && `${h.day} ${MONTHS[h.month - 1]} ${h.year}`;
+}
 
 /** Jours de Ramadan des `days` prochains jours (calcul Umm al-Qura : peut différer d'un jour de l'annonce locale). */
 export function ramadanDates(from: ISODate, days = 5 * 366): ISODate[] {

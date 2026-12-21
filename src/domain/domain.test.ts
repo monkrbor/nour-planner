@@ -277,6 +277,10 @@ describe('calendrier hégirien', () => {
     d = toggleDone(setFasted(d, '2026-12-21', false, '2026-12-21'), '2026-12-22', 'iftar-blancs', '2026-12-22');
     expect([fasted(d, '2026-12-21'), fasted(d, '2026-12-22')]).toEqual([false, true]); // un iftar coché compte
     expect(fasted(setFasted(d, '2026-12-22', false, '2026-12-22'), '2026-12-22')).toBe(false); // « Non » le décoche
+    const { fastAnswer } = require('./done');
+    expect([fastAnswer({}, '2026-12-23'), fastAnswer(setFasted({}, '2026-12-23', false, '2026-12-23'), '2026-12-23')]).toEqual([null, false]);
+    const { hijriLabel } = require('./hijri');
+    expect([hijriLabel('2026-12-21'), hijriLabel('2027-02-08'), hijriLabel('2027-05-15')]).toEqual(['12 rajab 1448', '1 ramadan 1448', '9 dhou al-hijja 1448']);
   });
 
   test('jeûnes surérogatoires', () => {

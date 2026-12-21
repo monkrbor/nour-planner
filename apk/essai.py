@@ -12,7 +12,7 @@ def tap(label, tries=12, must=True):
         for t, b in nodes():
             if re.fullmatch(label, t.replace('&#39;', "'").replace('&apos;', "'")) and b[3] > b[1]:
                 adb('shell', 'input', 'tap', str((b[0]+b[2])//2), str((b[1]+b[3])//2)); print('touché :', t, flush=True); time.sleep(3); return True
-        time.sleep(2)
+        time.sleep(2); adb('shell', 'input', 'swipe', '540', '1400', '540', '1300')
     print('ABSENT :', label, [t for t, _ in nodes() if t][:40], flush=True)
     if must: shot('echec'); sys.exit(1)
 adb('shell', 'monkey', '-p', 'app.nourplanner', '-c', 'android.intent.category.LAUNCHER', '1')

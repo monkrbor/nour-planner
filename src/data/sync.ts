@@ -34,6 +34,11 @@ export function syncKey(): string {
 /** Lien à ouvrir sur un autre appareil pour le lier à celui-ci. */
 export const linkUrl = () => `${location.origin}/#lien=${syncKey()}`;
 
+/** Efface la sauvegarde du serveur. */
+export async function eraseSave() {
+  if (!(await fetch(`/api/data/${syncKey()}`, { method: 'DELETE' })).ok) throw new Error('Effacement refusé');
+}
+
 /** Lie cet appareil au lien d'un autre (collé dans l'app). false si le texte n'est pas un lien Nour Planner. */
 export function linkWith(text: string): boolean {
   const m = /#lien=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/.exec(text);

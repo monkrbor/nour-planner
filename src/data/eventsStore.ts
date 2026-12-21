@@ -42,4 +42,6 @@ function useStored<T>(key: string, initial: T) {
 
 export const useEvents = () => useStored<CalendarEvent[]>('nour.events.v1', []);
 export const useMosque = () => useStored<MosqueSettings>('nour.mosque.v1', DEFAULT_MOSQUE);
+/** Conseils de démarrage déjà fermés. */
+export const useHiddenTips = () => useStored<string[]>('nour.tips.v1', []);
 export const useDone = () => useStored<Done>('nour.done.v1', {});

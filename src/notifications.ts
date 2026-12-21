@@ -15,6 +15,9 @@ Notifications.setNotificationHandler({
 /** Nombre programmé, false = refusé, null = erreur ; sur le web : 'ask' = à activer d'un appui, 'install' = ajouter à l'écran d'accueil. */
 export type ScheduleResult = number | false | null | 'ask' | 'install';
 
+export const needsInstall = () => false;
+export const forgetDevice = async () => {};
+
 const CHANNEL = 'rappels';
 let queue: Promise<ScheduleResult> = Promise.resolve(null);
 

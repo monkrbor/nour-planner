@@ -29,6 +29,16 @@ export function addToCalendar() {
 // Sur iPhone, le push n'existe que dans l'app ajoutée à l'écran d'accueil.
 const supported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
+/** iPhone dans Safari : sans l'ajout à l'écran d'accueil, pas de rappels (et les données de Safari n'y sont pas reprises). */
+export const needsInstall = () => !supported() && (navigator as { standalone?: boolean }).standalone === false;
+
+/** Efface du serveur ce que cet appareil y a mis (rappels, calendrier), puis coupe ses notifications. */
+export async function forgetDevice() {
+  const res = await fetch(`/api/device/${token()}`, { method: 'DELETE' });
+  if (!res.ok) throw new Error('Effacement refusé');
+  if (supported()) await (await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription())?.unsubscribe();
+}
+
 async function subscription(): Promise<PushSubscriptionJSON> {
   const reg = await navigator.serviceWorker.ready;
   const key = Uint8Array.from(atob(VAPID_PUBLIC.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));

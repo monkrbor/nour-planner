@@ -1,12 +1,20 @@
 /**
  * Serveur gratuit Cloudflare : sert la web-app (dist/), garde les rappels de chaque appareil
  * et envoie chaque minute ceux qui tombent maintenant (Web Push). Lit aussi les pages Mawaqit pour la web-app (CORS).
- * shortcut: tous les appareils dans une seule clé KV, assez pour une famille ; passer à D1 au-delà de ~20 appareils.
+ * Données dans D1 (offre gratuite : 100 000 lignes écrites par jour), tables dans server/migrations/.
  */
 import { sendPush, type PushSub, type Vapid } from './webpush';
 
+interface Statement {
+  bind(...v: unknown[]): Statement;
+  first<T>(): Promise<T | null>;
+  all<T>(): Promise<{ results: T[] }>;
+  run(): Promise<unknown>;
+}
+
 interface Env {
-  SUBS: { get(k: string): Promise<string | null>; put(k: string, v: string): Promise<void> };
+  DB: { prepare(sql: string): Statement; batch(list: Statement[]): Promise<unknown> };
+  LIMIT: { limit(o: { key: string }): Promise<{ success: boolean }> };
   ASSETS: { fetch(r: Request): Promise<Response> };
   VAPID_PUBLIC: string;
   VAPID_PRIVATE_JWK: string;
@@ -28,15 +36,18 @@ export interface ServerOccurrence {
   reminders: number[]; // minutes avant le début
 }
 
-interface Device {
-  sub: PushSub;
-  reminders: ServerReminder[];
-  seen: number;
+export interface DueRow {
+  token: string;
+  sub: string;
+  reminders: string;
+  next_at: number;
 }
 
-type Store = Record<string, Device>;
-
-const MAX_DEVICES = 20;
+// Offre gratuite : 50 requêtes sortantes par exécution.
+// shortcut: 45 rappels par minute, le reste part la minute suivante ; passer à Queues ou à l'offre payante si le retard se voit.
+const MAX_PUSH = 45;
+const LATE_MS = 15 * 60_000; // un rappel plus en retard que ça n'est plus utile
+const KEEP_MS = 90 * 86_400_000; // appareil jamais rouvert : ses rappels (30 jours) sont finis depuis longtemps
 const MAX_REMINDERS = 1000;
 const PUSH_HOSTS = ['.push.apple.com', 'fcm.googleapis.com', '.push.services.mozilla.com', '.notify.windows.com'];
 
@@ -118,26 +129,20 @@ export function toIcs(list: ServerOccurrence[], now: number): string {
   return lines.map(fold).join('\r\n') + '\r\n';
 }
 
-/** Rappels à envoyer pour la minute qui se termine à `t` : at dans ]t − 60 s, t]. */
-export function due(reminders: ServerReminder[], t: number): ServerReminder[] {
-  return reminders.filter((r) => r.at > t - 60_000 && r.at <= t);
+/** Rappels à envoyer maintenant, appareil par appareil, sans dépasser la limite d'envois. `next` : prochain rappel, ou null. */
+export function planPushes(rows: DueRow[], t: number, max = MAX_PUSH) {
+  const out: { token: string; sub: PushSub; send: ServerReminder[]; next: number | null }[] = [];
+  let count = 0;
+  for (const row of rows) {
+    const list: ServerReminder[] = JSON.parse(row.reminders);
+    const send = list.filter((r) => r.at >= row.next_at && r.at <= t && r.at > t - LATE_MS).slice(0, max);
+    if (count + send.length > max) break;
+    count += send.length;
+    out.push({ token: row.token, sub: JSON.parse(row.sub), send, next: list.find((r) => r.at > t)?.at ?? null });
+  }
+  return out;
 }
 
-/**
- * Ajoute, remplace ou retire (sub null) l'appareil `token`, et retire tout ancien doublon du même abonnement push.
- * Liste pleine : un nouvel appareil est refusé (null), pour qu'un inconnu ne puisse pas en chasser un existant.
- */
-export function upsert(store: Store, token: string, sub: PushSub | null, reminders: ServerReminder[], now: number): Store | null {
-  const next: Store = {};
-  for (const [k, d] of Object.entries(store)) if (k !== token && d.sub.endpoint !== sub?.endpoint) next[k] = d;
-  if (!sub) return next;
-  if (Object.keys(next).length >= MAX_DEVICES) return null;
-  next[token] = { sub, reminders, seen: now };
-  return next;
-}
-
-const load = async (env: Env): Promise<Store> => JSON.parse((await env.SUBS.get('devices')) ?? '{}');
-const save = (env: Env, s: Store) => env.SUBS.put('devices', JSON.stringify(s));
 const vapid = (env: Env): Vapid => ({ publicKey: env.VAPID_PUBLIC, privateJwk: JSON.parse(env.VAPID_PRIVATE_JWK), subject: env.VAPID_SUBJECT });
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -163,14 +168,19 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
   }
   const cal = /^\/api\/cal\/([0-9a-f-]{36})\.ics$/.exec(path);
   if (cal && req.method === 'GET') {
-    const list = await env.SUBS.get(`cal:${cal[1]}`);
-    if (!list) return new Response('Calendrier introuvable', { status: 404 });
-    return new Response(toIcs(JSON.parse(list), Date.now()), {
+    const row = await env.DB.prepare('SELECT occurrences FROM devices WHERE token = ?').bind(cal[1]).first<{ occurrences: string }>();
+    if (!row) return new Response('Calendrier introuvable', { status: 404 });
+    return new Response(toIcs(JSON.parse(row.occurrences), Date.now()), {
       headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'no-store' },
     });
   }
+  const device = /^\/api\/device\/([0-9a-f-]{36})$/.exec(path);
+  if (device && req.method === 'DELETE') {
+    await env.DB.prepare('DELETE FROM devices WHERE token = ?').bind(device[1]).run();
+    return json(200, {});
+  }
   const data = /^\/api\/data\/([0-9a-f-]{36})$/.exec(path);
-  if (data) return saved(req, env, `data:${data[1]}`);
+  if (data) return saved(req, env, data[1]);
   if (req.method !== 'POST') return json(404, { error: 'not found' });
   const body = await readJson(req);
   const sub = cleanSub(body?.sub);
@@ -187,11 +197,13 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     const reminders = cleanReminders(body?.reminders, now);
     const occurrences = cleanOccurrences(body?.occurrences, now);
     if (typeof token !== 'string' || !TOKEN.test(token) || !reminders || !occurrences) return json(400, { error: 'données invalides' });
-    const store = await load(env);
-    const next = upsert(store, token, sub, reminders, now);
-    if (!next) return json(429, { error: "trop d'appareils" });
-    if (sub || Object.keys(next).length !== Object.keys(store).length) await save(env, next);
-    await env.SUBS.put(`cal:${token}`, JSON.stringify(occurrences));
+    await env.DB.batch([
+      // Même abonnement push sous un ancien jeton : il ne doit pas recevoir les rappels en double.
+      env.DB.prepare('UPDATE devices SET sub = NULL, endpoint = NULL, next_at = NULL WHERE endpoint = ? AND token <> ?').bind(sub?.endpoint ?? null, token),
+      env.DB.prepare('INSERT OR REPLACE INTO devices (token, sub, endpoint, reminders, next_at, occurrences, seen) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(
+        token, sub && JSON.stringify(sub), sub?.endpoint ?? null, JSON.stringify(sub ? reminders : []), (sub && reminders[0]?.at) ?? null, JSON.stringify(occurrences), now,
+      ),
+    ]);
     return json(200, { count: reminders.length });
   }
   return json(404, { error: 'not found' });
@@ -204,12 +216,16 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
  */
 async function saved(req: Request, env: Env, key: string): Promise<Response> {
   if (req.method === 'GET') {
-    const v = await env.SUBS.get(key);
-    return v ? new Response(v, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }) : json(404, { error: 'rien' });
+    const v = await env.DB.prepare('SELECT body FROM saves WHERE key = ?').bind(key).first<{ body: string }>();
+    return v ? new Response(v.body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }) : json(404, { error: 'rien' });
+  }
+  if (req.method === 'DELETE') {
+    await env.DB.prepare('DELETE FROM saves WHERE key = ?').bind(key).run();
+    return json(200, {});
   }
   if (req.method !== 'PUT') return json(404, { error: 'not found' });
   const text = await req.text();
-  if (text.length > 1_000_000) return json(413, { error: 'trop gros' });
+  if (text.length > 500_000) return json(413, { error: 'trop gros' });
   let body: any;
   try {
     body = JSON.parse(text);
@@ -217,34 +233,46 @@ async function saved(req: Request, env: Env, key: string): Promise<Response> {
     return json(400, { error: 'illisible' });
   }
   if (!Number.isFinite(body?.at) || !Array.isArray(body.events)) return json(400, { error: 'données invalides' });
-  const old = await env.SUBS.get(key);
-  const oldAt = old ? JSON.parse(old).at : 0;
-  if (oldAt > body.at) return json(409, { at: oldAt });
-  await env.SUBS.put(key, text);
+  const written = await env.DB.prepare(
+    'INSERT INTO saves (key, body, at) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET body = excluded.body, at = excluded.at WHERE excluded.at >= saves.at RETURNING at',
+  ).bind(key, text, body.at).first();
+  if (!written) return json(409, { error: 'version plus récente sur le serveur' });
   return json(200, { at: body.at });
 }
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const path = new URL(req.url).pathname;
-    if (path.startsWith('/api/')) return api(req, env, path);
+    if (path.startsWith('/api/')) {
+      const { success } = await env.LIMIT.limit({ key: req.headers.get('CF-Connecting-IP') ?? '' });
+      return success ? api(req, env, path) : json(429, { error: 'trop de demandes' });
+    }
     return env.ASSETS.fetch(req);
   },
 
   async scheduled(event: { scheduledTime: number }, env: Env): Promise<void> {
-    const store = await load(env);
+    const t = event.scheduledTime;
+    if (t % 86_400_000 < 60_000) await env.DB.prepare('DELETE FROM devices WHERE seen < ?').bind(t - KEEP_MS).run();
+    const { results } = await env.DB.prepare(
+      'SELECT token, sub, reminders, next_at FROM devices WHERE next_at <= ? AND sub IS NOT NULL ORDER BY next_at LIMIT ?',
+    ).bind(t, MAX_PUSH).all<DueRow>();
+    const plan = planPushes(results, t);
+    if (!plan.length) return;
+    // Noté avant l'envoi, en une requête : si l'exécution est coupée, personne ne reçoit le même rappel en boucle.
+    await env.DB.prepare(
+      "UPDATE devices SET next_at = j.value ->> 'next' FROM json_each(?) AS j WHERE devices.token = j.value ->> 'token'",
+    ).bind(JSON.stringify(plan.map(({ token, next }) => ({ token, next })))).run();
     const v = vapid(env);
-    let changed = false;
-    for (const [key, d] of Object.entries(store)) {
-      for (const r of due(d.reminders, event.scheduledTime)) {
-        const status = await sendPush(d.sub, JSON.stringify({ title: r.title, body: r.body }), v).catch(() => 0);
-        if (status === 404 || status === 410) {
-          delete store[key]; // l'appareil s'est désabonné
-          changed = true;
-          break;
-        }
-      }
-    }
-    if (changed) await save(env, store);
+    const gone = new Set<string>();
+    await Promise.all(
+      plan.flatMap((d) =>
+        d.send.map(async (r) => {
+          const status = await sendPush(d.sub, JSON.stringify({ title: r.title, body: r.body }), v).catch(() => 0);
+          if (status === 404 || status === 410) gone.add(d.token); // l'appareil s'est désabonné
+        }),
+      ),
+    );
+    if (gone.size)
+      await env.DB.prepare('UPDATE devices SET sub = NULL, endpoint = NULL, next_at = NULL WHERE token IN (SELECT value FROM json_each(?))').bind(JSON.stringify([...gone])).run();
   },
 };

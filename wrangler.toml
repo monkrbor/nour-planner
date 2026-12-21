@@ -13,9 +13,17 @@ run_worker_first = ["/api/*"]
 [triggers]
 crons = ["* * * * *"]
 
-[[kv_namespaces]]
-binding = "SUBS"
-id = "b6fc71ac609b4ae39421b4dc0cb7a0cf"
+[[d1_databases]]
+binding = "DB"
+database_name = "nour-planner"
+database_id = "adaa244b-a430-42b8-8cbb-31ba0af8f311"
+migrations_dir = "server/migrations"
+
+# Par adresse IP : empêche un inconnu de remplir la base.
+[[ratelimits]]
+name = "LIMIT"
+namespace_id = "1001"
+simple = { limit = 100, period = 60 }
 
 [vars]
 VAPID_PUBLIC = "BE38k0Fx844BmNx7LwoKgPWKkcLAQ81PVqHcJLS6a3w7wLVt4z5pfKZqSJ322vC2Cw6DHp9QemQkXfPxtCXW4VY"

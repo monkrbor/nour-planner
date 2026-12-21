@@ -1,5 +1,5 @@
 import { b64u, encryptPayload, unb64u, vapidAuth } from './webpush';
-import { cleanOccurrences, cleanReminders, cleanSub, due, toIcs, upsert } from './worker';
+import { cleanOccurrences, cleanReminders, cleanSub, planPushes, toIcs } from './worker';
 
 const enc = new TextEncoder();
 const subtle = crypto.subtle;
@@ -83,23 +83,17 @@ describe('serveur', () => {
     expect(cleanReminders('x', 0)).toBeNull();
   });
 
-  it('envoie chaque rappel une seule fois, à sa minute', () => {
-    const t = 1_000_000_020_000 - (1_000_000_020_000 % 60_000);
-    const list = [{ at: t, title: 'pile', body: '' }, { at: t - 60_000, title: 'minute avant', body: '' }, { at: t + 1, title: 'après', body: '' }];
-    expect(due(list, t).map((r) => r.title)).toEqual(['pile']);
-    expect(due(list, t - 60_000).map((r) => r.title)).toEqual(['minute avant']);
-  });
-
-  it('remplace un appareil, retire son ancien doublon et refuse un 21e appareil', () => {
-    const sub = (e: string) => ({ endpoint: e, keys });
-    const t = (i: number) => `00000000-0000-0000-0000-${String(i).padStart(12, '0')}`;
-    let s: any = { 'https://old': { sub: sub('https://old'), reminders: [], seen: 0 } };
-    s = upsert(s, t(1), sub('https://old'), [], 1); // ancien appareil (clé = adresse push) devenu jeton
-    expect(Object.keys(s)).toEqual([t(1)]);
-    for (let i = 2; i <= 20; i++) s = upsert(s, t(i), sub(`e${i}`), [], i);
-    expect(upsert(s, t(21), sub('e21'), [], 21)).toBeNull(); // plein : un inconnu ne chasse personne
-    expect(Object.keys(upsert(s, t(5), sub('e5'), [{ at: 1, title: 't', body: '' }], 99)!)).toHaveLength(20);
-    expect(Object.keys(upsert(s, t(5), null, [], 99)!)).toHaveLength(19); // notifications coupées : retiré
+  it('envoie chaque rappel une seule fois, même en retard, sans dépasser la limite', () => {
+    const t = 1_000_000_020_000;
+    const r = (at: number) => ({ at, title: String(at - t), body: '' });
+    const row = (token: string, next_at: number, list: number[]) => ({ token, next_at, sub: '{}', reminders: JSON.stringify(list.map(r)) });
+    const plan = (rows: ReturnType<typeof row>[], at = t, max?: number) => planPushes(rows, at, max).map((d) => [d.token, d.send.map((x) => x.title), d.next]);
+    // Déjà envoyé (avant next_at) : pas renvoyé. Futur : devient le prochain.
+    expect(plan([row('a', t - 1000, [t - 60_000, t - 1000, t, t + 5000])])).toEqual([['a', ['-1000', '0'], t + 5000]]);
+    // Trop en retard : abandonné, et l'appareil n'est plus à traiter.
+    expect(plan([row('b', t - 3_600_000, [t - 3_600_000])])).toEqual([['b', [], null]]);
+    // Limite atteinte : les suivants gardent leur tour pour la minute d'après.
+    expect(plan([row('c', t, [t]), row('d', t, [t]), row('e', t, [t])], t, 2).map((x) => x[0])).toEqual(['c', 'd']);
   });
 
   it('écrit un calendrier que l iPhone sait lire', () => {

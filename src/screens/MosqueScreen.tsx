@@ -8,6 +8,7 @@ import { fetchMosque, parseMosqueSlug } from '../data/mawaqit';
 import { capitalize, formatLongDate } from '../domain/dates';
 import { computeTimes, methodForCountry, type MosqueSettings } from '../domain/prayerCalc';
 import { PRAYER_LABELS, PRAYER_ORDER, type ISODate } from '../domain/types';
+import { needsInstall } from '../notifications';
 import { fonts, useTheme, type Theme } from '../theme/theme';
 
 type Props = {
@@ -36,6 +37,9 @@ export default function MosqueScreen({ value, date, onSave, onClose }: Props) {
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
   const insets = useSafeAreaInsets();
+  const first = !value.configured;
+  const [install, setInstall] = useState(() => first && needsInstall());
+  const [mawaqit, setMawaqit] = useState(!!value.slug);
   const [link, setLink] = useState(value.slug ? `https://mawaqit.net/fr/${value.slug}` : '');
   const [city, setCity] = useState('');
   const [busy, setBusy] = useState(false);
@@ -104,49 +108,79 @@ export default function MosqueScreen({ value, date, onSave, onClose }: Props) {
       <View style={[s.root, { paddingTop: insets.top || 12 }]}>
         <View style={s.topBar}>
           <Pressable onPress={onClose} accessibilityRole="button" hitSlop={12} style={s.topBtn}>
-            <Text style={s.link}>Fermer</Text>
+            <Text style={s.link}>{first ? 'Plus tard' : 'Fermer'}</Text>
           </Pressable>
-          <Text style={s.topTitle} accessibilityRole="header">Horaires de prière</Text>
+          <Text style={s.topTitle} accessibilityRole="header">{first ? 'Bienvenue' : 'Horaires de prière'}</Text>
           <View style={s.topBtn} />
         </View>
 
         <ScrollView contentContainerStyle={[s.body, { paddingBottom: 40 + insets.bottom }]} keyboardShouldPersistTaps="handled">
-          {value.configured && (
-            <Text style={s.hint}>
-              Actuellement : {value.name} · {value.calendar ? 'horaires Mawaqit' : 'horaires calculés'}
-            </Text>
+          {install ? (
+            <>
+              <Text style={s.big}>Installe l'app sur ton iPhone</Text>
+              <Text style={s.lead}>C'est gratuit, et c'est ce qui permet de recevoir les rappels.</Text>
+              {['Touche le bouton Partager de Safari (le carré avec une flèche vers le haut).', "Choisis « Sur l'écran d'accueil », puis « Ajouter ».", 'Ouvre Nour Planner depuis sa nouvelle icône.'].map((t, i) => (
+                <View key={t} style={s.step}>
+                  <Text style={s.stepNum}>{i + 1}</Text>
+                  <Text style={[s.lead, s.flex]}>{t}</Text>
+                </View>
+              ))}
+              <Text style={[s.hint, { marginTop: 20 }]}>Tu ne vois pas « Sur l'écran d'accueil » ? Ouvre ce lien dans Safari.</Text>
+              <Button text="Continuer sans installer" onPress={() => setInstall(false)} disabled={false} s={s} />
+            </>
+          ) : (
+            <>
+              {first ? (
+                <>
+                  <Text style={s.big}>Ton agenda autour des 5 prières</Text>
+                  <Text style={s.lead}>Où es-tu ? On calcule les bons horaires pour toi.</Text>
+                </>
+              ) : (
+                <Text style={s.hint}>
+                  Actuellement : {value.name} · {value.calendar ? 'horaires Mawaqit' : 'horaires calculés'}
+                </Text>
+              )}
+              <Button text="Utiliser ma position" onPress={fromGps} disabled={busy} primary s={s} />
+
+              <Text style={s.label}>Ou écris ta ville</Text>
+              <TextInput
+                value={city}
+                onChangeText={setCity}
+                placeholder="Ex. Lyon"
+                placeholderTextColor={theme.textMuted}
+                returnKeyType="search"
+                onSubmitEditing={fromCity}
+                style={s.input}
+                accessibilityLabel="Ta ville"
+              />
+              {city.trim() !== '' && <Button text="Chercher" onPress={fromCity} disabled={busy} s={s} />}
+
+              {mawaqit ? (
+                <>
+                  <Text style={s.label}>Ma mosquée sur Mawaqit</Text>
+                  <Text style={s.hint}>Ouvre la page de ta mosquée sur mawaqit.net, copie le lien et colle-le ici.</Text>
+                  <TextInput
+                    value={link}
+                    onChangeText={setLink}
+                    placeholder="https://mawaqit.net/fr/ma-mosquee"
+                    placeholderTextColor={theme.textMuted}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    keyboardType="url"
+                    returnKeyType="go"
+                    onSubmitEditing={fromMawaqit}
+                    style={s.input}
+                    accessibilityLabel="Lien Mawaqit de ta mosquée"
+                  />
+                  <Button text="Vérifier" onPress={fromMawaqit} disabled={busy} s={s} />
+                </>
+              ) : (
+                <Pressable onPress={() => setMawaqit(true)} accessibilityRole="button" style={s.more}>
+                  <Text style={s.link}>Prendre les horaires exacts de ma mosquée</Text>
+                </Pressable>
+              )}
+            </>
           )}
-
-          <Text style={s.label}>Ma mosquée sur Mawaqit</Text>
-          <Text style={s.hint}>Ouvre la page de ta mosquée sur mawaqit.net, copie le lien et colle-le ici.</Text>
-          <TextInput
-            value={link}
-            onChangeText={setLink}
-            placeholder="https://mawaqit.net/fr/ma-mosquee"
-            placeholderTextColor={theme.textMuted}
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="url"
-            returnKeyType="go"
-            onSubmitEditing={fromMawaqit}
-            style={s.input}
-            accessibilityLabel="Lien Mawaqit de ta mosquée"
-          />
-          <Button text="Vérifier" onPress={fromMawaqit} disabled={busy} s={s} />
-
-          <Text style={s.label}>Ou ma ville</Text>
-          <TextInput
-            value={city}
-            onChangeText={setCity}
-            placeholder="Ex. Lyon"
-            placeholderTextColor={theme.textMuted}
-            returnKeyType="search"
-            onSubmitEditing={fromCity}
-            style={s.input}
-            accessibilityLabel="Ta ville"
-          />
-          <Button text="Chercher la ville" onPress={fromCity} disabled={busy} s={s} />
-          <Button text="Utiliser ma position" onPress={fromGps} disabled={busy} s={s} />
 
           {(busy || status) && (
             <View style={s.statusRow} accessibilityLiveRegion="polite">
@@ -162,12 +196,6 @@ export default function MosqueScreen({ value, date, onSave, onClose }: Props) {
                 {found.calendar ? 'Horaires affichés par la mosquée' : 'Horaires calculés pour ce lieu'} ·{' '}
                 {capitalize(formatLongDate(date))}
               </Text>
-              {PRAYER_ORDER.map((p) => (
-                <View key={p} style={[s.row, { backgroundColor: theme.prayer[p].bg, borderLeftColor: theme.prayer[p].edge }]}>
-                  <Text style={[s.rowName, { color: theme.prayer[p].text }]}>{PRAYER_LABELS[p]}</Text>
-                  <Text style={[s.rowTime, { color: theme.prayer[p].text }]}>{times[p]}</Text>
-                </View>
-              ))}
               <Pressable
                 onPress={() => onSave({ ...found, configured: true })}
                 accessibilityRole="button"
@@ -175,6 +203,12 @@ export default function MosqueScreen({ value, date, onSave, onClose }: Props) {
               >
                 <Text style={s.primaryText}>Utiliser ces horaires</Text>
               </Pressable>
+              {PRAYER_ORDER.map((p) => (
+                <View key={p} style={[s.row, { backgroundColor: theme.prayer[p].bg, borderLeftColor: theme.prayer[p].edge }]}>
+                  <Text style={[s.rowName, { color: theme.prayer[p].text }]}>{PRAYER_LABELS[p]}</Text>
+                  <Text style={[s.rowTime, { color: theme.prayer[p].text }]}>{times[p]}</Text>
+                </View>
+              ))}
             </View>
           )}
         </ScrollView>
@@ -183,16 +217,16 @@ export default function MosqueScreen({ value, date, onSave, onClose }: Props) {
   );
 }
 
-function Button({ text, onPress, disabled, s }: { text: string; onPress: () => void; disabled: boolean; s: ReturnType<typeof makeStyles> }) {
+function Button({ text, onPress, disabled, primary, s }: { primary?: boolean; text: string; onPress: () => void; disabled: boolean; s: ReturnType<typeof makeStyles> }) {
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
       accessibilityState={{ disabled }}
-      style={({ pressed }) => [s.secondary, (pressed || disabled) && { opacity: 0.6 }]}
+      style={({ pressed }) => [primary ? s.primary : s.secondary, (pressed || disabled) && { opacity: 0.6 }]}
     >
-      <Text style={s.secondaryText}>{text}</Text>
+      <Text style={primary ? s.primaryText : s.secondaryText}>{text}</Text>
     </Pressable>
   );
 }
@@ -214,6 +248,11 @@ const makeStyles = (t: Theme) =>
     link: { fontFamily: fonts.regular, fontSize: 16, color: t.primary },
     topTitle: { fontFamily: fonts.bold, fontSize: 17, letterSpacing: -0.2, color: t.text },
     body: { padding: 16 },
+    big: { fontFamily: fonts.bold, fontSize: 26, lineHeight: 32, letterSpacing: -0.5, color: t.text, marginTop: 12 },
+    lead: { fontFamily: fonts.regular, fontSize: 17, lineHeight: 24, color: t.text, marginTop: 6 },
+    step: { flexDirection: 'row', gap: 14, marginTop: 18 },
+    stepNum: { fontFamily: fonts.bold, fontSize: 22, lineHeight: 34, color: t.primary, width: 18 },
+    more: { minHeight: 48, justifyContent: 'center', marginTop: 14 },
     label: { fontFamily: fonts.bold, fontSize: 15, color: t.text, marginTop: 22, marginBottom: 4 },
     hint: { fontFamily: fonts.regular, fontSize: 14, color: t.textMuted, marginTop: 4, marginBottom: 6 },
     input: {

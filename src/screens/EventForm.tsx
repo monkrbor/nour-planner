@@ -1,5 +1,5 @@
-import { useMemo, useState, type ReactNode } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { createElement, useMemo, useState, type ReactNode } from 'react';
+import { Modal, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Pressable } from '../ui/motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -67,6 +67,7 @@ export default function EventForm({ event, date, prayer: presetPrayer, done, onT
   const [dates, setDates] = useState<ISODate[]>(rec.kind === 'dates' ? rec.dates : [date]);
   const [color, setColor] = useState<EventColor | undefined>(event?.color);
   const [tracked, setTracked] = useState(!!event?.tracked);
+  const [more, setMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const editing = !!event;
@@ -152,33 +153,6 @@ export default function EventForm({ event, date, prayer: presetPrayer, done, onT
             />
           </Section>
 
-          {seriesFields && (
-            <Section title="Couleur" s={s}>
-              <View style={s.chips}>
-                {[undefined, ...EVENT_COLORS].map((c) => {
-                  const on = color === c;
-                  return (
-                    <Pressable
-                      key={c ?? 'aucune'}
-                      onPress={() => setColor(c)}
-                      accessibilityRole="radio"
-                      accessibilityLabel={c ? theme.event[c].label : 'Aucune couleur'}
-                      accessibilityState={{ selected: on }}
-                      style={({ pressed }) => [
-                        s.swatch,
-                        { backgroundColor: c ? theme.event[c].edge : theme.surface },
-                        on && s.swatchOn,
-                        pressed && { opacity: 0.7 },
-                      ]}
-                    >
-                      <Text style={[s.swatchMark, { color: c ? theme.bg : theme.textMuted }]}>{on ? '✓' : c ? '' : '∅'}</Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </Section>
-          )}
-
           <Text style={s.dateLine}>{capitalize(formatLongDate(editing && seriesFields ? event.startDate : date))}</Text>
 
           <Section title="Quand" s={s}>
@@ -187,7 +161,19 @@ export default function EventForm({ event, date, prayer: presetPrayer, done, onT
               <Chip s={s} label="Avant une prière" on={when === 'before'} onPress={() => setWhen('before')} />
               <Chip s={s} label="Heure fixe" on={when === 'fixed'} onPress={() => setWhen('fixed')} />
             </Chips>
-            {when === 'fixed' ? (
+            {when === 'fixed' && Platform.OS === 'web' ? (
+              // Sélecteur d'heure du téléphone (react-native-web n'en a pas).
+              createElement('input', {
+                type: 'time',
+                value: normalizeHHmm(time) ?? '',
+                onChange: (e: { target: { value: string } }) => setTime(e.target.value),
+                'aria-label': 'Heure',
+                style: {
+                  ...StyleSheet.flatten([s.input, s.timeInput]), width: 130, height: 48, boxSizing: 'border-box',
+                  borderStyle: 'solid', paddingLeft: 12, paddingRight: 12, colorScheme: theme.dark ? 'dark' : 'light',
+                },
+              })
+            ) : when === 'fixed' ? (
               <TextInput
                 value={time}
                 onChangeText={setTime}
@@ -213,7 +199,7 @@ export default function EventForm({ event, date, prayer: presetPrayer, done, onT
                 </Text>
                 <Chips s={s}>
                   {OFFSETS.map((o) => (
-                    <Chip key={o} s={s} label={o === 0 ? 'Juste' : `${o} min`} on={offset === o} onPress={() => setOffset(o)} />
+                    <Chip key={o} s={s} label={o === 0 ? (when === 'after' ? 'Juste après' : 'Juste avant') : `${o} min`} on={offset === o} onPress={() => setOffset(o)} />
                   ))}
                 </Chips>
               </>
@@ -233,7 +219,7 @@ export default function EventForm({ event, date, prayer: presetPrayer, done, onT
               <Chips s={s}>
                 <Chip s={s} label="Aucune" on={repeat === 'none'} onPress={() => setRepeat('none')} />
                 <Chip s={s} label="Tous les jours" on={repeat === 'daily'} onPress={() => setRepeat('daily')} />
-                <Chip s={s} label="Certains jours de la semaine" on={repeat === 'weekly'} onPress={() => setRepeat('weekly')} />
+                <Chip s={s} label="Certains jours" on={repeat === 'weekly'} onPress={() => setRepeat('weekly')} />
                 <Chip s={s} label="Tous les mois" on={repeat === 'monthly'} onPress={() => setRepeat('monthly')} />
                 <Chip s={s} label="Dates précises" on={repeat === 'dates'} onPress={() => setRepeat('dates')} />
               </Chips>
@@ -254,22 +240,63 @@ export default function EventForm({ event, date, prayer: presetPrayer, done, onT
             </Section>
           )}
 
-          <Section title="Rappels" s={s}>
-            <Chips s={s}>
-              {REMINDERS.map((m) => (
-                <Chip key={m} s={s} label={m === 0 ? "À l'heure" : `${m} min avant`} on={reminders.includes(m)} onPress={() => setReminders(toggle(reminders, m))} checkbox />
-              ))}
-            </Chips>
-          </Section>
+          {more ? (
+            <>
+              <Section title="Rappels" s={s}>
+                <Chips s={s}>
+                  {REMINDERS.map((m) => (
+                    <Chip key={m} s={s} label={m === 0 ? "À l'heure" : `${m} min avant`} on={reminders.includes(m)} onPress={() => setReminders(toggle(reminders, m))} checkbox />
+                  ))}
+                </Chips>
+              </Section>
 
-          <Section title="Suivi" s={s}>
-            <Chips s={s}>
-              <Chip s={s} label={tracked ? '✓ Suivi activé' : 'Activer le suivi'} on={tracked} onPress={() => setTracked(!tracked)} checkbox />
-            </Chips>
-            <Text style={s.hint}>
-              Tu pourras cocher si c'est fait et le voir dans ton calendrier.{recurring ? ' Vaut pour toute la série.' : ''}
-            </Text>
-          </Section>
+              <Section title="Suivi" s={s}>
+                <Chips s={s}>
+                  <Chip s={s} label={tracked ? '✓ Suivi activé' : 'Activer le suivi'} on={tracked} onPress={() => setTracked(!tracked)} checkbox />
+                </Chips>
+                <Text style={s.hint}>
+                  Tu pourras cocher si c'est fait et le voir dans ton calendrier.{recurring ? ' Vaut pour toute la série.' : ''}
+                </Text>
+              </Section>
+
+              {seriesFields && (
+                <Section title="Couleur" s={s}>
+                  <View style={s.chips}>
+                    {[undefined, ...EVENT_COLORS].map((c) => {
+                      const on = color === c;
+                      return (
+                        <Pressable
+                          key={c ?? 'aucune'}
+                          onPress={() => setColor(c)}
+                          accessibilityRole="radio"
+                          accessibilityLabel={c ? theme.event[c].label : 'Aucune couleur'}
+                          accessibilityState={{ selected: on }}
+                          style={({ pressed }) => [
+                            s.swatch,
+                            { backgroundColor: c ? theme.event[c].edge : theme.surface },
+                            on && s.swatchOn,
+                            pressed && { opacity: 0.7 },
+                          ]}
+                        >
+                          <Text style={[s.swatchMark, { color: c ? theme.bg : theme.textMuted }]}>{on ? '✓' : c ? '' : '∅'}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </Section>
+              )}
+            </>
+          ) : (
+            <Pressable onPress={() => setMore(true)} accessibilityRole="button" style={s.more}>
+              <Text style={s.moreText}>Rappels, suivi, couleur</Text>
+              <Text style={s.moreHint}>
+                {[
+                  reminders.length ? [...reminders].sort((a, b) => b - a).map((m) => (m === 0 ? "à l'heure" : `${m} min avant`)).join(', ') : 'aucun rappel',
+                  tracked && 'suivi activé',
+                ].filter(Boolean).join(' · ')}
+              </Text>
+            </Pressable>
+          )}
 
           {error && (
             <Text style={s.error} accessibilityRole="alert" accessibilityLiveRegion="assertive">
@@ -359,6 +386,9 @@ const makeStyles = (t: Theme) =>
     },
     timeInput: { marginTop: 10, width: 110, textAlign: 'center' },
     hint: { fontFamily: fonts.regular, fontSize: 14, color: t.textMuted, marginTop: 10, marginBottom: 6 },
+    more: { minHeight: 56, marginBottom: 16, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: t.border, justifyContent: 'center' },
+    moreText: { fontFamily: fonts.bold, fontSize: 15, color: t.primary },
+    moreHint: { fontFamily: fonts.regular, fontSize: 14, color: t.textMuted, marginTop: 2 },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 2 },
     chip: {
       minHeight: 44,

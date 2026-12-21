@@ -3,7 +3,7 @@ import { Animated, PanResponder, Platform, ScrollView, StyleSheet, Text, View } 
 import { haptic, Pressable, reduceMotion, spring } from '../ui/motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { newId, useDone, useEvents, useMosque } from '../data/eventsStore';
+import { newId, useDone, useEvents, useMosque, useHiddenTips } from '../data/eventsStore';
 import { useSync } from '../data/sync';
 import { streak, toggleDone } from '../domain/done';
 import { hijriLabel } from '../domain/hijri';
@@ -11,7 +11,7 @@ import { fetchMosque } from '../data/mawaqit';
 import type { Draft } from '../domain/draft';
 import { computeTimes } from '../domain/prayerCalc';
 import { upcomingOccurrences, upcomingReminders, type Reminder } from '../domain/reminders';
-import { scheduleReminders, type ScheduleResult } from '../notifications';
+import { enableNotifications, needsInstall, scheduleReminders, type ScheduleResult } from '../notifications';
 import EventForm, { type Scope } from './EventForm';
 import MosqueScreen from './MosqueScreen';
 import SettingsScreen from './SettingsScreen';
@@ -61,6 +61,7 @@ export default function DayScreen() {
   const [nextReminder, setNextReminder] = useState<Reminder | null>(null);
   const [now, setNow] = useState(nowMinutes);
   const [done, updateDone] = useDone();
+  const [hiddenTips, updateHiddenTips] = useHiddenTips();
 
   // Web : sauvegarde sur le serveur et synchro avec les appareils liés.
   const synced = useMemo(() => (events && done && mosque ? { events, done, mosque } : null), [events, done, mosque]);
@@ -168,6 +169,16 @@ export default function DayScreen() {
   const hijri = view === 'jour' ? hijriLabel(date) : null;
   // Rappels coupés : un point sur l'icône Paramètres.
   const needsAttention = scheduled === false || scheduled === 'ask' || scheduled === 'install';
+  // Démarrage : une seule chose à faire à la fois, et plus rien une fois tout réglé.
+  const tip = needsMosque
+    ? { id: 'ville', text: 'Horaires de Paris en attendant ta ville.', label: 'Choisir ma ville', act: () => setMosqueOpen(true) }
+    : [
+        scheduled === 'ask' && { id: 'rappels', text: 'Reçois tes rappels sur cet appareil.', label: 'Activer', act: () => enableNotifications().then(setScheduled) },
+        scheduled === 'install' && needsInstall() && {
+          id: 'installer', text: "Pour les rappels : Partager → « Sur l'écran d'accueil », puis ouvre l'app depuis son icône.", label: null, act: null,
+        },
+        events?.length === 0 && { id: 'premier', text: 'Touche + pour ajouter ton premier événement, ou une prière pour le placer juste après.', label: null, act: null },
+      ].find((x) => x && hiddenTips && !hiddenTips.includes(x.id));
   const canCheck = date <= today && !!done;
   const isDone = (id: string, d = date) => !!done?.[d]?.includes(id);
   const toggle = (id: string, day = date) => {
@@ -293,6 +304,27 @@ export default function DayScreen() {
           </Text>
         )}
       </View>
+
+      {tip && (
+        <View style={s.tip}>
+          <Text style={s.tipText}>{tip.text}</Text>
+          {tip.act && (
+            <Pressable onPress={tip.act} accessibilityRole="button" style={s.tipBtn}>
+              <Text style={s.tipBtnText}>{tip.label}</Text>
+            </Pressable>
+          )}
+          {tip.id !== 'ville' && (
+            <Pressable
+              onPress={() => updateHiddenTips((l) => [...l, tip.id])}
+              accessibilityRole="button"
+              accessibilityLabel="Fermer ce conseil"
+              style={s.tipClose}
+            >
+              <Text style={s.tipCloseText}>×</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
 
       <Animated.View
         {...swipe.panHandlers}
@@ -460,7 +492,6 @@ export default function DayScreen() {
           }}
           events={events}
           updateEvents={updateEvents}
-          updateMosque={updateMosque}
           scheduled={scheduled}
           setScheduled={setScheduled}
           nextReminder={nextReminder}
@@ -558,6 +589,16 @@ const makeStyles = (t: Theme) =>
     weekday: { fontFamily: fonts.regular, fontSize: 15, letterSpacing: 0, color: t.textMuted },
     todayLink: { fontFamily: fonts.regular, fontSize: 14, color: t.primary, textDecorationLine: 'underline', marginTop: 2 },
     nextPrayer: { fontFamily: fonts.bold, fontSize: 15, color: t.primary, textAlign: 'center', marginTop: 4 },
+
+    tip: {
+      flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 12, marginTop: 10, paddingLeft: 14, paddingRight: 6, paddingVertical: 6,
+      minHeight: 56, borderRadius: 12, borderWidth: 1, borderColor: t.accent, backgroundColor: t.surface,
+    },
+    tipText: { flex: 1, fontFamily: fonts.regular, fontSize: 15, lineHeight: 20, color: t.text },
+    tipBtn: { minHeight: 44, paddingHorizontal: 14, borderRadius: 10, backgroundColor: t.primary, justifyContent: 'center' },
+    tipBtnText: { fontFamily: fonts.bold, fontSize: 15, color: t.onPrimary },
+    tipClose: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
+    tipCloseText: { fontSize: 24, lineHeight: 28, color: t.textMuted },
 
     hourRow: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', alignItems: 'flex-start' },
     hourLabel: {

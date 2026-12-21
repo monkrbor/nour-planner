@@ -2,14 +2,13 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Modal, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { parseImport } from '../data/importEvents';
-import { linkUrl, linkWith } from '../data/sync';
+import { eraseSave, linkUrl, linkWith } from '../data/sync';
 import { formatShortDate, minToHHmm, toISODate } from '../domain/dates';
 import { ISLAMIC_IDS, islamicEvents } from '../domain/hijri';
 import type { MosqueSettings } from '../domain/prayerCalc';
 import type { Reminder } from '../domain/reminders';
 import type { CalendarEvent } from '../domain/types';
-import { addToCalendar, enableNotifications, testReminder, type ScheduleResult } from '../notifications';
+import { addToCalendar, enableNotifications, forgetDevice, testReminder, type ScheduleResult } from '../notifications';
 import { fonts, useTheme, type Theme } from '../theme/theme';
 import { haptic, Pressable } from '../ui/motion';
 import { widgetLoader } from '../widget/loader';
@@ -19,7 +18,6 @@ type Props = {
   onOpenMosque: () => void;
   events: CalendarEvent[];
   updateEvents: (fn: (evs: CalendarEvent[]) => CalendarEvent[]) => void;
-  updateMosque: (fn: (m: MosqueSettings) => MosqueSettings) => void;
   scheduled: ScheduleResult;
   setScheduled: (r: ScheduleResult) => void;
   nextReminder: Reminder | null;
@@ -27,6 +25,7 @@ type Props = {
 };
 
 const web = Platform.OS === 'web';
+const apple = web && typeof navigator !== 'undefined' && /iPhone|iPad|Mac/.test(navigator.userAgent);
 
 export default function SettingsScreen(p: Props) {
   const theme = useTheme();
@@ -37,13 +36,12 @@ export default function SettingsScreen(p: Props) {
   const say = (id: string, text: string) => setMsg((m) => ({ ...m, [id]: text }));
   const today = toISODate(new Date());
 
-  async function shareLink() {
-    const url = linkUrl();
+  async function share(id: string, url: string, copied: string) {
     try {
-      if (navigator.share) await navigator.share({ title: 'Nour Planner', text: 'Lien de mes appareils (ne le partage avec personne)', url });
+      if (navigator.share) await navigator.share({ url });
       else {
         await navigator.clipboard.writeText(url);
-        say('sync', "Lien copié. Sur l'autre appareil, touche « Coller un lien ».");
+        say(id, copied);
       }
     } catch {
       // Partage annulé.
@@ -65,18 +63,16 @@ export default function SettingsScreen(p: Props) {
     }
   }
 
-  // Reprend les événements copiés depuis l'ancienne version (Expo Go).
-  async function importCopied() {
+  async function erase() {
+    if (!window.confirm("Effacer tout ton agenda de cet appareil et du serveur ? C'est définitif.")) return;
     try {
-      const text = await navigator.clipboard.readText().catch(() => window.prompt('Colle ici tes événements copiés :') ?? '');
-      const data = parseImport(text);
-      p.updateEvents((prev) => [...prev, ...data.events.filter((e) => !prev.some((x) => x.id === e.id))]);
-      if (data.mosque) p.updateMosque((m) => (m.configured ? m : data.mosque!));
-      haptic.success();
-      say('import', `${data.events.length} événement(s) récupéré(s)`);
-    } catch (e) {
-      say('import', e instanceof Error ? e.message : 'Import impossible. Réessaie.');
+      await eraseSave();
+      await forgetDevice();
+    } catch {
+      return say('privacy', 'Effacement incomplet : vérifie ta connexion, puis réessaie.');
     }
+    localStorage.clear();
+    window.location.reload();
   }
 
   async function test() {
@@ -116,7 +112,7 @@ export default function SettingsScreen(p: Props) {
           <View style={s.topBtn} />
         </View>
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 + insets.bottom }}>
-          <Row s={s} title="Ma mosquée" text={p.mosque.name}>
+          <Row s={s} title="Horaires de prière" text={p.mosque.name}>
             <Action s={s} label={p.mosque.configured ? 'Modifier' : 'Choisir'} onPress={p.onOpenMosque} />
           </Row>
 
@@ -142,21 +138,33 @@ export default function SettingsScreen(p: Props) {
 
           {web && (
             <>
-              <Row s={s} title="Calendrier de l'iPhone" text="Tes événements et leurs alertes, même sans internet. À ajouter une seule fois.">
-                <Action s={s} label="Ajouter" onPress={addToCalendar} />
+              <Row s={s} title="Partager l'app" text={msg.share ?? "Fais découvrir Nour Planner. Ton agenda n'est pas partagé."}>
+                <Action s={s} label="Partager" onPress={() => share('share', location.origin, "Adresse de l'app copiée.")} />
               </Row>
-              <Row s={s} title="Widgets iPhone" text={msg.widget ?? "Avec l'app gratuite Scriptable. Ne partage pas ce script."}>
-                <Action s={s} label="Copier le script" onPress={copyWidget} />
-              </Row>
-              <Row s={s} title="Sauvegarde et appareils" text={msg.sync ?? 'Sauvegarde automatique. Partage ton lien pour retrouver tes événements sur un autre appareil.'}>
-                <Action s={s} label="Partager mon lien" onPress={shareLink} />
+              {apple && (
+                <>
+                  <Row s={s} title="Calendrier de l'iPhone" text="Tes événements et leurs alertes, même sans internet. À ajouter une seule fois.">
+                    <Action s={s} label="Ajouter" onPress={addToCalendar} />
+                  </Row>
+                  <Row s={s} title="Widgets iPhone" text={msg.widget ?? "Avec l'app gratuite Scriptable. Ne partage pas ce script."}>
+                    <Action s={s} label="Copier le script" onPress={copyWidget} />
+                  </Row>
+                </>
+              )}
+              <Row s={s} title="Mes appareils" text={msg.sync ?? 'Ton agenda est sauvegardé automatiquement. Ce lien le retrouve sur un autre appareil. Garde-le pour toi : il ouvre tout ton agenda.'}>
+                <Action s={s} label="Mon lien privé" onPress={() => share('sync', linkUrl(), "Lien copié. Sur l'autre appareil, touche « Coller un lien ».")} />
                 <Action s={s} label="Coller un lien" onPress={pasteLink} />
               </Row>
-              {(p.events.length === 0 || msg.import) && (
-                <Row s={s} title="Ancienne version" text={msg.import ?? 'Reprendre les événements copiés depuis Expo Go.'}>
-                  <Action s={s} label="Coller mes événements" onPress={importCopied} />
-                </Row>
-              )}
+              <Row
+                s={s}
+                title="Confidentialité"
+                text={
+                  msg.privacy ??
+                  "Pas de compte, pas de pub, pas de suivi. Ton agenda, tes prières cochées et ta ville sont gardés sur le serveur de l'app (Cloudflare), seulement pour la sauvegarde et les rappels. Le créateur de l'app pourrait techniquement les lire, alors n'y écris rien de secret. La recherche de ville passe par Open-Meteo et BigDataCloud, les horaires de mosquée par Mawaqit."
+                }
+              >
+                <Action s={s} label="Effacer mes données" onPress={erase} />
+              </Row>
             </>
           )}
         </ScrollView>

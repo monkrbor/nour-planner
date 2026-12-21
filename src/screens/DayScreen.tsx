@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { newId, useDone, useEvents, useIslamicAsked, useMosque } from '../data/eventsStore';
 import { linkUrl, linkWith, useSync } from '../data/sync';
+import { widgetLoader } from '../widget/loader';
 import { streak, toggleDone } from '../domain/done';
 import { hijriLabel, ISLAMIC_IDS, islamicEvents } from '../domain/hijri';
 import { parseImport } from '../data/importEvents';
@@ -66,6 +67,7 @@ export default function DayScreen() {
   const [done, updateDone] = useDone();
   const [islamicAsked, setIslamicAsked] = useIslamicAsked();
   const [linkMsg, setLinkMsg] = useState<string | null>(null);
+  const [widgetMsg, setWidgetMsg] = useState<string | null>(null);
 
   // Web : sauvegarde sur le serveur et synchro avec les appareils liés.
   const synced = useMemo(() => (events && done && mosque ? { events, done, mosque } : null), [events, done, mosque]);
@@ -85,6 +87,15 @@ export default function DayScreen() {
       }
     } catch {
       // Partage annulé.
+    }
+  }
+
+  async function copyWidget() {
+    try {
+      await navigator.clipboard.writeText(widgetLoader());
+      setWidgetMsg('Script copié. Dans Scriptable : touche +, colle, puis OK.');
+    } catch {
+      setWidgetMsg('Copie impossible. Réessaie.');
     }
   }
 
@@ -351,6 +362,14 @@ export default function DayScreen() {
                 <Text style={s.mosqueEdit}>Coller un lien</Text>
               </Pressable>
             </View>
+          </View>
+        )}
+        {Platform.OS === 'web' && events && (
+          <View style={s.reminderRow}>
+            <Text style={s.mosqueText} accessibilityLiveRegion="polite">{widgetMsg ?? 'Widgets iPhone (app Scriptable)'}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Copier le script des widgets iPhone" hitSlop={10} onPress={copyWidget}>
+              <Text style={s.mosqueEdit}>Copier</Text>
+            </Pressable>
           </View>
         )}
         {islamicAsked === false && events && !events.some((e) => ISLAMIC_IDS.includes(e.id)) && (

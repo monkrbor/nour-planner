@@ -22,7 +22,7 @@ const MERGE = 'nour.sync.merge'; // appareil qui vient d'être lié : garder aus
 
 const web = Platform.OS === 'web';
 
-function key(): string {
+export function syncKey(): string {
   let k = localStorage.getItem(KEY);
   if (!k) {
     k = crypto.randomUUID();
@@ -32,7 +32,7 @@ function key(): string {
 }
 
 /** Lien à ouvrir sur un autre appareil pour le lier à celui-ci. */
-export const linkUrl = () => `${location.origin}/#lien=${key()}`;
+export const linkUrl = () => `${location.origin}/#lien=${syncKey()}`;
 
 /** Lie cet appareil au lien d'un autre (collé dans l'app). false si le texte n'est pas un lien Nour Planner. */
 export function linkWith(text: string): boolean {
@@ -73,7 +73,7 @@ export function useSync(data: Synced | null, apply: (d: Synced) => void) {
 
   async function send(d: Synced) {
     const at = Number(localStorage.getItem(AT));
-    const res = await fetch(`/api/data/${key()}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...d, at }) });
+    const res = await fetch(`/api/data/${syncKey()}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...d, at }) });
     if (res.ok) localStorage.removeItem(PENDING);
   }
 
@@ -81,7 +81,7 @@ export function useSync(data: Synced | null, apply: (d: Synced) => void) {
     if (!web || !loaded) return;
     const check = async () => {
       try {
-        const res = await fetch(`/api/data/${key()}`, { cache: 'no-store' });
+        const res = await fetch(`/api/data/${syncKey()}`, { cache: 'no-store' });
         const remote = res.ok ? parseSynced(await res.text()) : null;
         const local = current.current!;
         if (remote && remote.at > Number(localStorage.getItem(AT) ?? 0)) {

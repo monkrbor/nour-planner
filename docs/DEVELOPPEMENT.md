@@ -118,4 +118,4 @@ Le journal détaillé du projet est dans [NOTES.md](../NOTES.md). Le plan de dé
 
 ## Licence
 
-Aucune licence n'est définie pour le moment : le code reste la propriété de son auteur. La police [Atkinson Hyperlegible](https://www.brailleinstitute.org/freefont/) vient du Braille Institute.
+Le code est sous [licence MIT](../LICENSE) : tu peux l'utiliser, le modifier et le publier, en gardant la mention de l'auteur. La police [Atkinson Hyperlegible](https://www.brailleinstitute.org/freefont/) vient du Braille Institute.

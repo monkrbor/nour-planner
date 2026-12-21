@@ -1,8 +1,9 @@
 // Service worker : app utilisable hors connexion + affichage des rappels envoyés par le serveur.
-const CACHE = 'nour-planner-2';
+// À changer si une image sans empreinte change (icônes, images du guide) : les copies gardées passent avant le réseau.
+const CACHE = 'nour-planner-3';
 
 // Nouveau cache rempli avant de supprimer l'ancien : l'app reste ouvrable hors connexion pendant le changement.
-self.addEventListener('install', (e) => e.waitUntil(fetch('/').then(savePage).then(() => self.skipWaiting())));
+self.addEventListener('install', (e) => e.waitUntil(fetch('/').then((res) => savePage(res, '/')).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) =>
   e.waitUntil(
     caches.keys()
@@ -14,14 +15,14 @@ self.addEventListener('activate', (e) =>
 // Page : réseau d'abord, mais copie gardée après 3 s (réseau faible) ou hors connexion.
 // Autres fichiers (noms avec empreinte, jamais modifiés) : copie gardée d'abord, sinon réseau.
 // shortcut: les anciennes versions restent dans le cache, quelques Mo par mise en ligne ; les purger si ça grossit.
-async function savePage(res) {
+async function savePage(res, path) {
   if (!res.ok) throw new Error('page indisponible');
   const cache = await caches.open(CACHE);
   // Le script de la page d'abord : une page gardée doit toujours avoir son script, même hors connexion.
   for (const m of (await res.clone().text()).matchAll(/src="(\/_expo\/[^"]+)"/g)) {
     if (!(await cache.match(m[1]))) await cache.add(m[1]);
   }
-  await cache.put('/', res);
+  await cache.put(path, res);
 }
 
 self.addEventListener('fetch', (e) => {
@@ -36,9 +37,9 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   const net = fetch(e.request);
-  e.waitUntil(net.then((res) => res.ok && savePage(res.clone())).catch(() => {}));
+  e.waitUntil(net.then((res) => res.ok && savePage(res.clone(), url.pathname)).catch(() => {}));
   e.respondWith(
-    caches.match('/').then((hit) => {
+    caches.match(url.pathname).then((hit) => {
       if (!hit) return net;
       const slow = new Promise((ok) => setTimeout(() => ok(hit), 3000));
       return Promise.race([net.catch(() => hit), slow]);

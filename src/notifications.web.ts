@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+
 import type { Reminder, UpcomingOccurrence } from './domain/reminders';
 import type { ScheduleResult } from './notifications';
 
@@ -31,6 +33,28 @@ const supported = () => 'serviceWorker' in navigator && 'PushManager' in window 
 
 /** iPhone dans Safari : sans l'ajout à l'écran d'accueil, pas de rappels (et les données de Safari n'y sont pas reprises). */
 export const needsInstall = () => !supported() && (navigator as { standalone?: boolean }).standalone === false;
+
+/** Ouvre le guide en images (public/aide.html), à la partie demandée. */
+export const openGuide = (part = '') => {
+  window.location.href = `/aide${part && `#${part}`}`;
+};
+
+/** Android et ordinateur : le bouton d'installation du navigateur, gardé par index.html. null s'il n'est pas disponible. */
+export function useInstall(): (() => void) | null {
+  const w = window as { nourInstall?: { prompt: () => void } | null };
+  const [, refresh] = useState(0);
+  useEffect(() => {
+    const on = () => refresh((n) => n + 1);
+    window.addEventListener('nour-install', on);
+    return () => window.removeEventListener('nour-install', on);
+  }, []);
+  if (!w.nourInstall) return null;
+  return () => {
+    w.nourInstall?.prompt();
+    w.nourInstall = null; // le navigateur n'accepte qu'un seul appel
+    refresh((n) => n + 1);
+  };
+}
 
 /** Efface du serveur ce que cet appareil y a mis (rappels, calendrier), puis coupe ses notifications. */
 export async function forgetDevice() {

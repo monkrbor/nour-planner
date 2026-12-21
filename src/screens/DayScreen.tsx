@@ -11,7 +11,7 @@ import { fetchMosque } from '../data/mawaqit';
 import type { Draft } from '../domain/draft';
 import { computeTimes } from '../domain/prayerCalc';
 import { upcomingOccurrences, upcomingReminders, type Reminder } from '../domain/reminders';
-import { enableNotifications, needsInstall, scheduleReminders, type ScheduleResult } from '../notifications';
+import { enableNotifications, needsInstall, openGuide, scheduleReminders, useInstall, type ScheduleResult } from '../notifications';
 import EventForm, { type Scope } from './EventForm';
 import MosqueScreen from './MosqueScreen';
 import SettingsScreen from './SettingsScreen';
@@ -62,6 +62,8 @@ export default function DayScreen() {
   const [now, setNow] = useState(nowMinutes);
   const [done, updateDone] = useDone();
   const [hiddenTips, updateHiddenTips] = useHiddenTips();
+  const install = useInstall();
+  const [justSaved, setJustSaved] = useState<string | null>(null);
 
   // Web : sauvegarde sur le serveur et synchro avec les appareils liés.
   const synced = useMemo(() => (events && done && mosque ? { events, done, mosque } : null), [events, done, mosque]);
@@ -165,6 +167,14 @@ export default function DayScreen() {
     [events, date, prayers],
   );
 
+  // Après « Enregistrer », on montre l'événement : plus bas dans la journée, il semblerait perdu.
+  useEffect(() => {
+    if (!justSaved) return;
+    setJustSaved(null);
+    const b = blocks.find((x) => x.kind === 'event' && x.occ.eventId === justSaved);
+    if (b) requestAnimationFrame(() => scrollRef.current?.scrollTo({ y: Math.max(0, (b.startMin - 60) * PX_PER_MIN), animated: false }));
+  }, [justSaved]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const upcoming = prayers && isToday ? nextPrayer(prayers, now) : null;
   const hijri = view === 'jour' ? hijriLabel(date) : null;
   // Rappels coupés : un point sur l'icône Paramètres.
@@ -173,9 +183,10 @@ export default function DayScreen() {
   const tip = needsMosque
     ? { id: 'ville', text: 'Horaires de Paris en attendant ta ville.', label: 'Choisir ma ville', act: () => setMosqueOpen(true) }
     : [
+        install && { id: 'application', text: "Installe l'app sur cet appareil. C'est gratuit.", label: 'Installer', act: install },
         scheduled === 'ask' && { id: 'rappels', text: 'Reçois tes rappels sur cet appareil.', label: 'Activer', act: () => enableNotifications().then(setScheduled) },
         scheduled === 'install' && needsInstall() && {
-          id: 'installer', text: "Pour les rappels : Partager → « Sur l'écran d'accueil », puis ouvre l'app depuis son icône.", label: null, act: null,
+          id: 'installer', text: "Installe l'app pour recevoir tes rappels.", label: 'Voir comment', act: () => openGuide('iphone'),
         },
         events?.length === 0 && { id: 'premier', text: 'Touche une heure ou une prière pour ajouter ton premier événement.', label: null, act: null },
       ].find((x) => x && hiddenTips && !hiddenTips.includes(x.id));
@@ -204,7 +215,8 @@ export default function DayScreen() {
   function save(draft: Draft, scope: Scope) {
     const id = form?.event?.id;
     const occDate = form!.date;
-    if (!id) updateEvents((evs) => [...evs, { id: newId(), ...draft }]);
+    const newEventId = newId();
+    if (!id) updateEvents((evs) => [...evs, { id: newEventId, ...draft }]);
     else if (scope === 'occurrence') {
       const { title, timing, durationMin, reminders, tracked } = draft;
       const pick = (e: Omit<CalendarEvent, 'id'>) => JSON.stringify([e.title, e.timing, e.durationMin, e.reminders]);
@@ -217,6 +229,9 @@ export default function DayScreen() {
         }),
       );
     } else updateEvents((evs) => evs.map((e) => (e.id === id ? { ...e, ...draft } : e)));
+    // Placé un autre jour : on y va, sinon l'événement semble avoir disparu.
+    if ((!id || draft.recurrence.kind === 'none') && draft.startDate !== date) go(draft.startDate, view, draft.startDate > date ? 1 : -1);
+    setJustSaved(id ?? newEventId);
     haptic.success();
     setForm(null);
   }

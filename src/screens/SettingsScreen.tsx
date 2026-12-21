@@ -8,7 +8,7 @@ import { ISLAMIC_IDS, islamicEvents } from '../domain/hijri';
 import type { MosqueSettings } from '../domain/prayerCalc';
 import type { Reminder } from '../domain/reminders';
 import type { CalendarEvent } from '../domain/types';
-import { addToCalendar, enableNotifications, forgetDevice, testReminder, type ScheduleResult } from '../notifications';
+import { addToCalendar, enableNotifications, forgetDevice, openGuide, testReminder, type ScheduleResult } from '../notifications';
 import { fonts, useTheme, type Theme } from '../theme/theme';
 import { haptic, Pressable } from '../ui/motion';
 import { widgetLoader } from '../widget/loader';
@@ -93,7 +93,7 @@ export default function SettingsScreen(p: Props) {
         ? 'Notifications refusées : autorise-les dans Réglages → Notifications → Nour Planner.'
         : 'Notifications désactivées : active-les dans Réglages → Expo Go.'
       : p.scheduled === 'install'
-        ? "Sur iPhone : touche Partager → « Sur l'écran d'accueil », puis ouvre Nour Planner depuis son icône."
+        ? "Installe d'abord l'app sur ton téléphone. Le guide te montre comment."
         : p.scheduled === 'ask'
           ? 'Désactivés sur cet appareil.'
           : p.scheduled === null
@@ -113,6 +113,12 @@ export default function SettingsScreen(p: Props) {
           <View style={s.topBtn} />
         </View>
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 + insets.bottom }}>
+          {web && (
+            <Row s={s} title="Besoin d'aide ?" text="Tout est expliqué en images, étape par étape.">
+              <Action s={s} label="Ouvrir le guide" onPress={() => openGuide()} />
+            </Row>
+          )}
+
           <Row s={s} title="Horaires de prière" text={p.mosque.name}>
             <Action s={s} label={p.mosque.configured ? 'Modifier' : 'Choisir'} onPress={p.onOpenMosque} />
           </Row>

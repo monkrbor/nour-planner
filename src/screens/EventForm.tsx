@@ -79,7 +79,27 @@ export default function EventForm({ event, date, prayer: presetPrayer, time: pre
   const editing = !!event;
   const recurring = editing && isRecurring(event.recurrence);
   const seriesFields = !recurring || scope === 'series';
-  const startDate = editing && seriesFields ? event.startDate : date;
+  const [startDate, setStartDate] = useState(editing ? event.startDate : date);
+
+  function changeDay(d: ISODate) {
+    if (!d) return; // champ vidé
+    setStartDate(d);
+    if (repeat !== 'weekly') setWeekdays([parseISODate(d).getDay()]);
+    setDates(repeat === 'dates' ? dates.filter((x) => x >= d) : [d]);
+  }
+
+  // Sélecteurs d'heure et de date du téléphone (react-native-web n'en a pas).
+  const picker = (type: 'time' | 'date', value: string, onChange: (v: string) => void, label: string) =>
+    createElement('input', {
+      type,
+      value,
+      onChange: (e: { target: { value: string } }) => onChange(e.target.value),
+      'aria-label': label,
+      style: {
+        ...StyleSheet.flatten([s.input, s.timeInput]), width: type === 'time' ? 130 : 180, height: 48, boxSizing: 'border-box',
+        borderStyle: 'solid', paddingLeft: 12, paddingRight: 12, colorScheme: theme.dark ? 'dark' : 'light',
+      },
+    });
 
   function buildDraft(): Draft {
     const recurrence: Draft['recurrence'] =
@@ -160,7 +180,10 @@ export default function EventForm({ event, date, prayer: presetPrayer, time: pre
             />
           </Section>
 
-          <Text style={s.dateLine}>{capitalize(formatLongDate(editing && seriesFields ? event.startDate : date))}</Text>
+          <Section title={repeat !== 'none' && seriesFields ? 'Premier jour' : 'Jour'} s={s}>
+            <Text style={s.dateLine}>{capitalize(formatLongDate(seriesFields ? startDate : date))}</Text>
+            {seriesFields && Platform.OS === 'web' && picker('date', startDate, changeDay, 'Jour')}
+          </Section>
 
           <Section title="Quand" s={s}>
             <Chips s={s}>
@@ -169,17 +192,7 @@ export default function EventForm({ event, date, prayer: presetPrayer, time: pre
               <Chip s={s} label="Heure fixe" on={when === 'fixed'} onPress={() => setWhen('fixed')} />
             </Chips>
             {when === 'fixed' && Platform.OS === 'web' ? (
-              // Sélecteur d'heure du téléphone (react-native-web n'en a pas).
-              createElement('input', {
-                type: 'time',
-                value: normalizeHHmm(time) ?? '',
-                onChange: (e: { target: { value: string } }) => setTime(e.target.value),
-                'aria-label': 'Heure',
-                style: {
-                  ...StyleSheet.flatten([s.input, s.timeInput]), width: 130, height: 48, boxSizing: 'border-box',
-                  borderStyle: 'solid', paddingLeft: 12, paddingRight: 12, colorScheme: theme.dark ? 'dark' : 'light',
-                },
-              })
+              picker('time', normalizeHHmm(time) ?? '', setTime, 'Heure')
             ) : when === 'fixed' ? (
               <TextInput
                 value={time}

@@ -1,5 +1,5 @@
 import * as Location from 'expo-location';
-import { useMemo, useState } from 'react';
+import { createElement, useMemo, useState } from 'react';
 import { ActivityIndicator, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Pressable } from '../ui/motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,7 +8,7 @@ import { fetchMosque, parseMosqueSlug } from '../data/mawaqit';
 import { capitalize, formatLongDate } from '../domain/dates';
 import { computeTimes, methodForCountry, type MosqueSettings } from '../domain/prayerCalc';
 import { PRAYER_LABELS, PRAYER_ORDER, type ISODate } from '../domain/types';
-import { needsInstall } from '../notifications';
+import { needsInstall, openGuide } from '../notifications';
 import { fonts, useTheme, type Theme } from '../theme/theme';
 
 type Props = {
@@ -39,15 +39,19 @@ export default function MosqueScreen({ value, date, onSave, onClose }: Props) {
   const insets = useSafeAreaInsets();
   const first = !value.configured;
   const [install, setInstall] = useState(() => first && needsInstall());
-  const [mawaqit, setMawaqit] = useState(!!value.slug);
+  // shortcut: Mawaqit chiffre ses horaires depuis décembre 2026 : proposé seulement à qui l'avait déjà ; le remettre pour tous s'ils donnent un accès.
+  const mawaqit = !!value.slug;
   const [link, setLink] = useState(value.slug ? `https://mawaqit.net/fr/${value.slug}` : '');
   const [city, setCity] = useState('');
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [found, setFound] = useState<MosqueSettings | null>(null);
+  /** Plusieurs villes du même nom : l'utilisateur choisit la sienne. */
+  const [choices, setChoices] = useState<{ area: string; place: MosqueSettings }[]>([]);
 
-  async function run(waiting: string, find: () => Promise<MosqueSettings>) {
+  async function run(waiting: string, find: () => Promise<MosqueSettings | null>) {
     setBusy(true);
+    setChoices([]);
     setFound(null);
     setStatus(waiting);
     try {
@@ -75,14 +79,20 @@ export default function MosqueScreen({ value, date, onSave, onClose }: Props) {
       if (Platform.OS === 'web') {
         // Recherche de ville gratuite et sans clé (Open-Meteo) : expo-location ne la fait pas dans un navigateur.
         const q = encodeURIComponent(typed.split(',')[0].trim());
-        const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=1&language=fr&name=${q}`)
+        const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=5&language=fr&name=${q}`)
           .then((x) => x.json())
           .catch(() => {
             throw new Error('Recherche impossible. Vérifie ta connexion.');
           });
-        const c = r?.results?.[0];
-        if (!c) throw new Error("Ville introuvable. Vérifie l'orthographe.");
-        return { name: [c.name, c.country].filter(Boolean).join(', '), lat: c.latitude, lng: c.longitude, method: methodForCountry(c.country_code) };
+        type City = { name: string; country?: string; country_code?: string; admin1?: string; admin2?: string; latitude: number; longitude: number };
+        const cities = ((r?.results ?? []) as City[]).map((c) => ({
+          area: [c.admin2 ?? c.admin1, c.country].filter(Boolean).join(', '),
+          place: { name: [c.name, c.country].filter(Boolean).join(', '), lat: c.latitude, lng: c.longitude, method: methodForCountry(c.country_code) },
+        }));
+        if (!cities.length) throw new Error("Ville introuvable. Vérifie l'orthographe.");
+        if (cities.length === 1) return cities[0].place;
+        setChoices(cities);
+        return null;
       }
       const results = await Location.geocodeAsync(typed).catch(() => {
         throw new Error('Recherche impossible. Vérifie ta connexion.');
@@ -119,13 +129,20 @@ export default function MosqueScreen({ value, date, onSave, onClose }: Props) {
             <>
               <Text style={s.big}>Installe l'app sur ton iPhone</Text>
               <Text style={s.lead}>C'est gratuit, et c'est ce qui permet de recevoir les rappels.</Text>
-              {['Touche le bouton Partager de Safari (le carré avec une flèche vers le haut).', "Choisis « Sur l'écran d'accueil », puis « Ajouter ».", 'Ouvre Nour Planner depuis sa nouvelle icône.'].map((t, i) => (
+              {[
+                'Touche le bouton Partager, en bas de l\'écran. Tu ne le vois pas ? Touche d\'abord les trois points •••, puis « Partager ».',
+                "Fais glisser la liste vers le haut et touche « Sur l'écran d'accueil ».",
+                'Touche « Ajouter », en haut à droite.',
+                'Ferme Safari. Ouvre Nour Planner avec sa nouvelle icône verte.',
+              ].map((t, i) => (
                 <View key={t} style={s.step}>
                   <Text style={s.stepNum}>{i + 1}</Text>
                   <Text style={[s.lead, s.flex]}>{t}</Text>
+                  {i === 0 && <ShareIcon color={theme.primary} />}
                 </View>
               ))}
-              <Text style={[s.hint, { marginTop: 20 }]}>Tu ne vois pas « Sur l'écran d'accueil » ? Ouvre ce lien dans Safari.</Text>
+              <Text style={[s.hint, { marginTop: 20 }]}>Tu ne vois pas « Sur l'écran d'accueil » ? Ouvre ce lien dans Safari.</Text>
+              <Button text="Voir le guide en images" onPress={() => openGuide('iphone')} disabled={false} primary s={s} />
               <Button text="Continuer sans installer" onPress={() => setInstall(false)} disabled={false} s={s} />
             </>
           ) : (
@@ -155,7 +172,27 @@ export default function MosqueScreen({ value, date, onSave, onClose }: Props) {
               />
               {city.trim() !== '' && <Button text="Chercher" onPress={fromCity} disabled={busy} s={s} />}
 
-              {mawaqit ? (
+              {choices.length > 0 && (
+                <>
+                  <Text style={s.label}>Laquelle est la tienne ?</Text>
+                  {choices.map((c) => (
+                    <Pressable
+                      key={`${c.place.lat},${c.place.lng}`}
+                      onPress={() => {
+                        setChoices([]);
+                        setFound(c.place);
+                      }}
+                      accessibilityRole="button"
+                      style={({ pressed }) => [s.choice, pressed && { opacity: 0.7 }]}
+                    >
+                      <Text style={s.choiceName}>{c.place.name.split(',')[0]}</Text>
+                      <Text style={s.choiceArea}>{c.area}</Text>
+                    </Pressable>
+                  ))}
+                </>
+              )}
+
+              {mawaqit && (
                 <>
                   <Text style={s.label}>Ma mosquée sur Mawaqit</Text>
                   <Text style={s.hint}>Ouvre la page de ta mosquée sur mawaqit.net, copie le lien et colle-le ici.</Text>
@@ -174,10 +211,6 @@ export default function MosqueScreen({ value, date, onSave, onClose }: Props) {
                   />
                   <Button text="Vérifier" onPress={fromMawaqit} disabled={busy} s={s} />
                 </>
-              ) : (
-                <Pressable onPress={() => setMawaqit(true)} accessibilityRole="button" style={s.more}>
-                  <Text style={s.link}>Prendre les horaires exacts de ma mosquée</Text>
-                </Pressable>
               )}
             </>
           )}
@@ -217,6 +250,15 @@ export default function MosqueScreen({ value, date, onSave, onClose }: Props) {
   );
 }
 
+/** Le dessin du bouton Partager de l'iPhone (web seulement, comme cet écran d'installation). */
+function ShareIcon({ color }: { color: string }) {
+  return createElement(
+    'svg',
+    { width: 34, height: 40, viewBox: '0 0 24 28', fill: 'none', stroke: color, strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true, style: { marginTop: 6 } },
+    createElement('path', { d: 'M8 11H4v14h16V11h-4M12 18V3M7 8l5-5 5 5' }),
+  );
+}
+
 function Button({ text, onPress, disabled, primary, s }: { primary?: boolean; text: string; onPress: () => void; disabled: boolean; s: ReturnType<typeof makeStyles> }) {
   return (
     <Pressable
@@ -252,7 +294,9 @@ const makeStyles = (t: Theme) =>
     lead: { fontFamily: fonts.regular, fontSize: 17, lineHeight: 24, color: t.text, marginTop: 6 },
     step: { flexDirection: 'row', gap: 14, marginTop: 18 },
     stepNum: { fontFamily: fonts.bold, fontSize: 22, lineHeight: 34, color: t.primary, width: 18 },
-    more: { minHeight: 48, justifyContent: 'center', marginTop: 14 },
+    choice: { minHeight: 56, justifyContent: 'center', marginTop: 8, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface },
+    choiceName: { fontFamily: fonts.bold, fontSize: 17, color: t.text },
+    choiceArea: { fontFamily: fonts.regular, fontSize: 15, color: t.textMuted },
     label: { fontFamily: fonts.bold, fontSize: 15, color: t.text, marginTop: 22, marginBottom: 4 },
     hint: { fontFamily: fonts.regular, fontSize: 14, color: t.textMuted, marginTop: 4, marginBottom: 6 },
     input: {

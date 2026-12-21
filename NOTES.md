@@ -28,7 +28,7 @@ Calendrier personnel pour musulmans, gratuit et accessible. Organiser la journé
 - Lancer : `npx expo start --lan`, puis scanner le QR code avec Expo Go (même compte Expo sur le PC et l'iPhone).
 
 ## État
-_Mis à jour le 17 décembre 2026._
+_Mis à jour le 21 décembre 2026._
 
 - Fait :
   - Vue jour : prières en blocs colorés, ligne « maintenant », compte à rebours jusqu'à la prochaine prière, navigation jour par jour, mode sombre.
@@ -65,7 +65,8 @@ _Mis à jour le 17 décembre 2026._
   - Ouverture au public (21 déc.) : stockage passé de KV à D1 (`server/migrations/`, tables `devices` et `saves`). Offre gratuite : 100 000 écritures et 100 000 requêtes par jour, 500 Mo, environ 45 rappels par minute (le reste part la minute suivante, abandon après 15 min). Limite de 100 demandes par minute et par adresse IP. Appareil jamais rouvert pendant 90 jours : effacé ; les sauvegardes ne sont jamais effacées automatiquement. L'ancien espace KV a été supprimé le 21 déc., après vérification sur l'iPhone. Pas de contact public affiché (choix du 21 déc.).
   - Démarrage simplifié (21 déc.) : sur iPhone dans Safari, étapes d'installation d'abord ; puis position ou ville ; Mawaqit en second. Un seul conseil à la fois sous l'en-tête (`tip` dans DayScreen). Formulaire : rappels, suivi et couleur repliés. Paramètres : partager l'app (sans l'agenda), lien privé, confidentialité, effacer mes données (`DELETE /api/data/<clé>` et `/api/device/<jeton>`).
   - Simplification (21 déc.) : toucher une heure vide de la journée crée un événement à cette demi-heure ; formulaire = titre, moment, puis une ligne par réglage qui se déplie (`Line`) ; événement répété = deux boutons de suppression (ce jour, toute la série avec confirmation) ; Paramètres : le secondaire sous « Plus d'options ». Widget « suivi » : plus de nombre de prières faites (demande de l'utilisateur).
-  - Documentation (21 déc.) : `README.md` (présentation, installation, widgets, hébergement), captures avec données de démonstration dans `docs/images/`. À refaire si un écran change.
+  - Documentation (21 déc.) : `README.md` pour tout le monde, `docs/DEVELOPPEMENT.md` pour la technique, et guide en images dans l'app (`public/aide.html`, adresse `/aide`, images dans `public/aide/`). Captures à refaire si un écran change ; changer aussi le nom du cache dans `public/sw.js`.
+  - Simplification pour débutants (21 déc.) : vraie icône (croissant et cinq points), choix entre les villes du même nom, choix du jour dans le formulaire, l'app montre l'événement enregistré, bouton « Installer » sur Android et ordinateur, étapes d'installation à jour pour iOS 26. Mawaqit caché pour les nouveaux utilisateurs (horaires chiffrés).
   - Hégire (18 déc.) : `src/domain/hijri.ts`, calendrier Umm al-Qura du navigateur (peut différer d'un jour de l'annonce en France). Bouton « Ramadan et Jumu'a » des Paramètres : crée Suhour, Iftar (dates du Ramadan sur 5 ans) et Jumu'a (vendredi, 30 min avant le Dhuhr), modifiables.
   - Glisser gauche/droite : période suivante/précédente (PanResponder sur le contenu).
   - Ville sur le web : Open-Meteo (recherche) et BigDataCloud (nom du lieu GPS), gratuits sans clé.

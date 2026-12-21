@@ -17,6 +17,8 @@ export type ScheduleResult = number | false | null | 'ask' | 'install';
 
 export const needsInstall = () => false;
 export const forgetDevice = async () => {};
+export const openGuide = (_part?: string) => {};
+export const useInstall = (): (() => void) | null => null;
 
 const CHANNEL = 'rappels';
 let queue: Promise<ScheduleResult> = Promise.resolve(null);

@@ -37,6 +37,11 @@
       if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
     </script>
     <script>
+      // Garde le bouton « Installer » du navigateur (Android, ordinateur) pour l'afficher dans l'app.
+      addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.nourInstall = e; dispatchEvent(new Event('nour-install')); });
+      addEventListener('appinstalled', function () { window.nourInstall = null; dispatchEvent(new Event('nour-install')); });
+    </script>
+    <script>
       // Juste après une mise en ligne, la page peut demander un script pas encore (ou plus) disponible : on recharge, 3 fois au plus.
       addEventListener('error', function (e) {
         if (!e.target || e.target.tagName !== 'SCRIPT') return;

@@ -75,7 +75,7 @@ L'app s'ouvre sur l'adresse affichée par la dernière commande. Aucun compte n'
 | Les données gardées sur l'appareil | `src/data/eventsStore.ts` |
 | La synchronisation | `src/data/sync.ts` |
 | L'API, l'envoi des rappels, le calendrier | `server/worker.ts` |
-| Les widgets | `src/widget/data.ts` (contenu) et `src/widget/scriptable.js` (dessin) |
+| Les widgets | `src/widget/data.ts` (contenu), `src/widget/scriptable.js` (dessin et scripts « Nour Prière »…) et `src/widget/source.ts` (texte des scripts) |
 
 ### Exemple : ajouter la couleur « jaune »
 

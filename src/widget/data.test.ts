@@ -32,3 +32,9 @@ test('après l’Ichaa : Fajr et événement du lendemain', () => {
 test('pendant le Ramadan', () => {
   expect(widgetData(data, new Date(2027, 1, 10, 12, 0)).ramadan).toMatchObject({ active: true, fajr: '06:30', maghrib: '17:00' });
 });
+
+test('scripts des widgets : le widget choisi est écrit dans le script', () => {
+  const { loaderSource } = require('./source');
+  expect(loaderSource('https://x', 'k', 'suivi')).toContain('run({ url, key, kind: "suivi" })');
+  expect(loaderSource('https://x', 'k')).toContain('run({ url, key })');
+});

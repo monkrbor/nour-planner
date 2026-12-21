@@ -59,7 +59,7 @@ export default function SettingsScreen(p: Props) {
   async function copyWidget() {
     try {
       await navigator.clipboard.writeText(widgetLoader());
-      say('widget', 'Script copié. Dans Scriptable : touche +, colle, puis « Done ».');
+      say('widget', 'Script copié. Dans Scriptable : touche +, colle, « Done », puis touche le script une fois.');
     } catch {
       say('widget', 'Copie impossible. Réessaie.');
     }

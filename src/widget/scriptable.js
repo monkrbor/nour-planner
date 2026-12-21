@@ -3,6 +3,7 @@
 /* global Alert, Color, FileManager, Font, ListWidget, Request, SFSymbol, Script, Size, args, config, module */
 import { darkTheme, lightTheme } from '../theme/colors';
 import { widgetData } from './data';
+import { loaderSource } from './source';
 
 const dyn = (pick) => Color.dynamic(new Color(pick(lightTheme)), new Color(pick(darkTheme)));
 const TEXT = dyn((t) => t.text);
@@ -238,6 +239,39 @@ function lockScreen(w, d, family) {
   if (d.nextEvent) line(`${d.nextEvent.day ? d.nextEvent.day + ' ' : ''}${d.nextEvent.time} ${d.nextEvent.title}`, 13);
 }
 
+// Un script par widget, à choisir à la ligne « Script » : personne n'a à connaître les mots de « Parameter ».
+const SCRIPTS = [
+  { kind: 'priere', name: 'Nour Prière', glyph: 'mosque', text: 'Prochaine prière ; en grand, ce qui reste à faire' },
+  { kind: 'journee', name: 'Nour Journée', glyph: 'calendar-day', text: 'Les prières et toute ta journée' },
+  { kind: 'suivi', name: 'Nour Suivi', glyph: 'check-circle', text: 'Ce qui est fait et ce qui reste' },
+  { kind: 'ramadan', name: 'Nour Ramadan', glyph: 'moon', text: 'Jours avant le Ramadan, suhour et iftar' },
+];
+
+/** Dossier des scripts de Scriptable (iCloud ou l'iPhone) : celui où se trouve le script lancé. */
+function scriptsFolder() {
+  for (const make of [() => FileManager.iCloud(), () => FileManager.local()]) {
+    try {
+      const fm = make();
+      const dir = fm.documentsDirectory();
+      if (fm.fileExists(fm.joinPath(dir, `${Script.name()}.js`))) return { fm, dir };
+    } catch {
+      // iCloud coupé : on essaie l'iPhone.
+    }
+  }
+  return null;
+}
+
+/** Écrit (ou remet à jour) les scripts des widgets ; renvoie false si le dossier est introuvable. */
+function installScripts(url, key) {
+  const where = scriptsFolder();
+  if (!where) return false;
+  for (const s of SCRIPTS) {
+    const head = `// Variables used by Scriptable.\n// These must be at the very top of the file. Do not edit.\n// icon-color: deep-green; icon-glyph: ${s.glyph};\n`;
+    where.fm.writeString(where.fm.joinPath(where.dir, `${s.name}.js`), head + loaderSource(url, key, s.kind));
+  }
+  return true;
+}
+
 /** « Prière », « journée », « Suivi »… : sans accents ni majuscules. */
 function kindOf(param, family) {
   const p = String(param ?? '').normalize('NFD').replace(/[^a-zA-Z]/g, '').toLowerCase();
@@ -284,27 +318,34 @@ async function loadSaved(url, key) {
   return fm.fileExists(file) ? JSON.parse(fm.readString(file)) : null;
 }
 
-module.exports.run = async ({ url, key }) => {
+module.exports.run = async ({ url, key, kind }) => {
   const now = new Date();
   const saved = await loadSaved(url, key);
   const d = saved && widgetData(saved, now);
 
   if (config.runsInWidget || config.runsInAccessoryWidget) {
     const family = config.widgetFamily ?? 'medium';
-    Script.setWidget(build(d, kindOf(args.widgetParameter, family), family, now, url));
+    // Un mot écrit dans « Parameter » garde la priorité sur le script choisi.
+    Script.setWidget(build(d, args.widgetParameter || !kind ? kindOf(args.widgetParameter, family) : kind, family, now, url));
     return;
   }
 
-  // Ouvert dans Scriptable : aperçu au choix.
-  const menu = new Alert();
-  menu.title = 'Nour Planner';
-  menu.message = "Aperçu. Pour l'ajouter : appui long sur l'écran d'accueil, Scriptable, puis écris le nom du widget dans « Parameter ».";
-  const kinds = Object.keys(WIDGETS);
-  for (const k of kinds) menu.addAction(k);
-  menu.addCancelAction('Fermer');
-  const i = await menu.presentSheet();
-  if (i < 0) return;
-  const large = kinds[i] === 'journee' || kinds[i] === 'priere';
-  const w = build(d, kinds[i], large ? 'large' : 'medium', now, url);
+  // Ouvert dans Scriptable : le script collé ajoute les scripts des widgets, puis propose un aperçu.
+  let show = kind;
+  if (!show) {
+    const ok = installScripts(url, key);
+    const menu = new Alert();
+    menu.title = ok ? 'Widgets prêts' : 'Nour Planner';
+    menu.message = ok
+      ? `${SCRIPTS.length} scripts sont ajoutés : ${SCRIPTS.map((s) => s.name).join(', ')}.\n\nPour mettre un widget : laisse ton doigt sur l'écran d'accueil, touche +, cherche Scriptable, ajoute-le, puis touche-le et choisis un de ces scripts à la ligne « Script ».`
+      : "Scripts non ajoutés. Pour mettre un widget : à la ligne « Parameter », écris priere, journee, suivi ou ramadan.";
+    for (const s of SCRIPTS) menu.addAction(`Voir ${s.name} : ${s.text}`);
+    menu.addCancelAction('Fermer');
+    const i = await menu.presentSheet();
+    if (i < 0) return;
+    show = SCRIPTS[i].kind;
+  }
+  const large = show === 'journee' || show === 'priere';
+  const w = build(d, show, large ? 'large' : 'medium', now, url);
   await (large ? w.presentLarge() : w.presentMedium());
 };

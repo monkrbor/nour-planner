@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="appName">Nour Planner</string>
+    <string name="host" translatable="false">nour-planner.nour-planner.workers.dev</string>
+    <string name="launchUrl" translatable="false">https://nour-planner.nour-planner.workers.dev/</string>
+    <string name="assetStatements" translatable="false">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://nour-planner.nour-planner.workers.dev\"}}]</string>
+    <color name="fond">#FBF7EE</color>
+    <color name="fondSombre">#14181A</color>
+</resources>

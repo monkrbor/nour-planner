@@ -1,0 +1,39 @@
+// Nour Planner pour Android : ouvre la web-app en plein écran avec Chrome (Trusted Web Activity). Construit par GitHub Actions.
+plugins {
+    id 'com.android.application'
+}
+
+def ks = System.getenv('KS_FILE')
+
+android {
+    namespace 'app.nourplanner'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'app.nourplanner'
+        minSdk 26
+        targetSdk 34
+        versionCode((System.getenv('VERSION_CODE') ?: '1') as int)
+        versionName(System.getenv('VERSION_NAME') ?: '1.0')
+    }
+
+    signingConfigs {
+        release {
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('KS_PASS')
+                keyAlias 'nour'
+                keyPassword System.getenv('KS_PASS')
+            }
+        }
+    }
+
+    buildTypes {
+        // Sans clé (essai chez soi) : signature de test.
+        release { signingConfig ks ? signingConfigs.release : signingConfigs.debug }
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}

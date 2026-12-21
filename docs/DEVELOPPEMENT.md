@@ -38,6 +38,8 @@ flowchart LR
 Il faut [Node.js](https://nodejs.org) 22 ou plus récent.
 
 ```bash
+git clone https://github.com/monkrbor/nour-planner.git
+cd nour-planner
 npm install
 npm test
 npm run typecheck
@@ -47,7 +49,47 @@ npx wrangler d1 migrations apply nour-planner --local
 npx wrangler dev
 ```
 
-L'app s'ouvre sur l'adresse affichée par la dernière commande. Pour tester toutes les fonctions dans un vrai navigateur (Edge ou Chrome), avec deux appareils liés et de vraies notifications, ajoute `--test-scheduled` à cette commande, puis lance `npm run essai` dans un autre terminal (environ 80 secondes). Pour essayer les notifications, il faut aussi une clé privée dans un fichier `.dev.vars` (voir ci-dessous).
+L'app s'ouvre sur l'adresse affichée par la dernière commande. Aucun compte n'est nécessaire.
+
+- **Modifier l'interface avec rechargement automatique** : `npm run web`. Le serveur n'est pas lancé dans ce mode : pas de rappels ni de synchronisation. Pour revenir au serveur complet, relance `npm run export`, puis `npx wrangler dev`.
+- **Recevoir les notifications en local** : crée tes propres clés (étapes 4 et 5 de la partie suivante), mets la clé privée dans un fichier `.dev.vars` à la racine, sous la forme `VAPID_PRIVATE_JWK='{...}'`, puis relance `npm run export`. La clé publique du dépôt ne marche qu'avec la clé privée du site officiel. Ne mets jamais `.dev.vars` dans git.
+- **Tester toutes les fonctions** dans un vrai navigateur (Edge ou Chrome), avec deux appareils liés et de vraies notifications : lance `npx wrangler dev --test-scheduled`, puis `npm run essai` dans un autre terminal (environ 80 secondes). Sans clés, les tests de notifications échouent et c'est normal. Navigateur introuvable ? Indique son chemin dans la variable `NAVIGATEUR`.
+
+## Ajouter une fonctionnalité
+
+| Pour changer… | Va dans… |
+|---|---|
+| Les champs d'un événement | `src/domain/types.ts` |
+| Le formulaire et ses vérifications | `src/screens/EventForm.tsx` et `src/domain/draft.ts` |
+| La vue Jour | `src/screens/DayScreen.tsx` |
+| Les vues Semaine, Mois et Année | `src/screens/CalendarViews.tsx` |
+| Les paramètres | `src/screens/SettingsScreen.tsx` (une ligne = un composant `Row`) |
+| Les répétitions et les exceptions | `src/domain/recurrence.ts` |
+| L'heure d'un événement par rapport à une prière | `src/domain/anchoring.ts` |
+| Le calcul des horaires et la méthode par pays | `src/domain/prayerCalc.ts` |
+| Le calcul des rappels | `src/domain/reminders.ts` |
+| Les couleurs, en clair et en sombre | `src/theme/colors.ts` |
+| Les données gardées sur l'appareil | `src/data/eventsStore.ts` |
+| La synchronisation | `src/data/sync.ts` |
+| L'API, l'envoi des rappels, le calendrier | `server/worker.ts` |
+| Les widgets | `src/widget/data.ts` (contenu) et `src/widget/scriptable.js` (dessin) |
+
+### Exemple : ajouter la couleur « jaune »
+
+1. Dans `src/domain/types.ts`, ajoute `'jaune'` au type `EventColor` et à la liste `EVENT_COLORS`.
+2. Lance `npm run typecheck` : il montre les endroits à compléter dans `src/theme/colors.ts` (le nom, le thème clair et le thème sombre).
+3. Complète-les en copiant la ligne `gris`. La couleur apparaît toute seule dans le formulaire.
+4. Lance `npm test`, puis `npm run export` et `npx wrangler dev` pour voir le résultat.
+
+### Règles à respecter
+
+- **Ne casse pas les agendas existants.** Un nouveau champ d'événement doit être facultatif : les anciens événements ne l'ont pas. Ne renomme pas les clés de stockage `nour.*`.
+- **Nouvelle donnée à synchroniser, hors événements** : ajoute-la à `Synced`, `body` et `parseSynced` dans `src/data/sync.ts`.
+- **Changement de la base** : ajoute un fichier numéroté dans `server/migrations/` (par exemple `0002_nom.sql`), sans modifier les anciens. Applique-le avec `--local`, puis avec `--remote` avant la mise en ligne.
+- **Icône ou image du guide changée** : change aussi le nom du cache dans `public/sw.js`, sinon les appareils gardent l'ancienne.
+- **Code propre au web** : mets-le dans un fichier `.web.ts`, avec la même fonction dans le fichier `.ts` (voir `notifications.web.ts` et `notifications.ts`).
+- **Accessibilité** : utilise `aria-checked`, `aria-selected` et `aria-disabled`. Sur le web, `accessibilityState` est ignoré.
+- **Avant d'envoyer** : `npm run typecheck`, `npm test` et `npm run essai` doivent passer. Une nouvelle règle dans `src/domain/` a son test dans `domain.test.ts`.
 
 ## Héberger sa propre version
 
@@ -63,8 +105,6 @@ L'app s'ouvre sur l'adresse affichée par la dernière commande. Pour tester tou
 5. Mets la clé **publique** dans `wrangler.toml` et dans `src/notifications.web.ts`. Remplace aussi `VAPID_SUBJECT` par ton adresse de contact.
 6. Mets en ligne avec `npm run deploy`, puis enregistre la clé **privée** avec `npx wrangler secret put VAPID_PRIVATE_JWK`.
 7. Remplace l'adresse du site dans `public/index.html` et `public/aide.html`, puis relance `npm run deploy`.
-
-Pour le développement local, mets la clé privée dans `.dev.vars` : `VAPID_PRIVATE_JWK='{...}'`. Ne l'ajoute jamais à git.
 
 ## Limites connues
 

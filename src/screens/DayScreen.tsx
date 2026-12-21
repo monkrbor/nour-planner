@@ -205,10 +205,10 @@ export default function DayScreen() {
   const upcoming = prayers && isToday ? nextPrayer(prayers, now) : null;
   const hijri = view === 'jour' ? hijriLabel(date) : null;
   const canCheck = date <= today && !!done;
-  const isDone = (id: string) => !!done?.[date]?.includes(id);
-  const toggle = (id: string) => {
+  const isDone = (id: string, d = date) => !!done?.[d]?.includes(id);
+  const toggle = (id: string, day = date) => {
     haptic.select();
-    updateDone((d) => toggleDone(d, date, id, today));
+    updateDone((d) => toggleDone(d, day, id, today));
   };
   const seriesOf = (id: string, occurs: (d: ISODate) => boolean) => (done ? streak(done, id, today, occurs) : 0);
 
@@ -231,9 +231,15 @@ export default function DayScreen() {
     const occDate = form!.date;
     if (!id) updateEvents((evs) => [...evs, { id: newId(), ...draft }]);
     else if (scope === 'occurrence') {
-      const { title, timing, durationMin, reminders } = draft;
+      const { title, timing, durationMin, reminders, tracked } = draft;
+      const pick = (e: Omit<CalendarEvent, 'id'>) => JSON.stringify([e.title, e.timing, e.durationMin, e.reminders]);
       updateEvents((evs) =>
-        evs.map((e) => (e.id === id ? editOccurrence(e, occDate, { title, timing, durationMin, reminders }) : e)),
+        evs.map((e) => {
+          if (e.id !== id) return e;
+          // Seul le suivi (commun à la série) a changé : pas d'exception pour ce jour.
+          const same = pick({ ...e, ...occurrenceOn(e, occDate)?.override }) === pick(draft);
+          return { ...(same ? e : editOccurrence(e, occDate, { title, timing, durationMin, reminders })), tracked };
+        }),
       );
     } else updateEvents((evs) => evs.map((e) => (e.id === id ? { ...e, ...draft } : e)));
     haptic.success();
@@ -455,6 +461,7 @@ export default function DayScreen() {
           date={date}
           today={today}
           events={events}
+          isDone={isDone}
           timesFor={(d) => computeTimes(mosque, d)}
           onOpenDay={(d) => go(d, 'jour')}
           onOpenMonth={(d) => go(d, 'mois')}
@@ -526,7 +533,7 @@ export default function DayScreen() {
             const time = `${minToHHmm(o.startMin)} – ${minToHHmm(o.endMin)}`;
             const widthPct = 100 / o.columns;
             const ev = events?.find((e) => e.id === o.eventId);
-            const series = o.isRecurring && ev ? seriesOf(o.eventId, (d) => !!occurrenceOn(ev, d)) : 0;
+            const series = o.isRecurring && ev?.tracked ? seriesOf(o.eventId, (d) => !!occurrenceOn(ev, d)) : 0;
             return (
               <Pressable
                 key={`${o.eventId}-${o.date}`}
@@ -537,6 +544,7 @@ export default function DayScreen() {
                   `de ${spokenTime(o.startMin)} à ${spokenTime(o.endMin)}`,
                   anchor,
                   o.isRecurring ? 'récurrent' : null,
+                  ev?.tracked && canCheck ? (isDone(o.eventId) ? 'fait' : 'pas encore fait') : null,
                   o.reminders.length ? `${o.reminders.length} rappel${o.reminders.length > 1 ? 's' : ''}` : null,
                 ]
                   .filter(Boolean)
@@ -568,7 +576,7 @@ export default function DayScreen() {
                         : ''}
                     </Text>
                   )}
-                  {canCheck && (
+                  {canCheck && ev?.tracked && (
                     <View style={s.eventCheck}>
                       <Check on={isDone(o.eventId)} color={o.color ? theme.event[o.color].edge : theme.primary} label={`${o.title} fait`} onPress={() => toggle(o.eventId)} s={s} />
                     </View>
@@ -619,7 +627,16 @@ export default function DayScreen() {
       )}
 
       {form && (
-        <EventForm event={form.event} date={form.date} prayer={form.prayer} onSave={save} onDelete={remove} onClose={() => setForm(null)} />
+        <EventForm
+          event={form.event}
+          date={form.date}
+          prayer={form.prayer}
+          done={form.event?.tracked && form.date <= today ? isDone(form.event.id, form.date) : undefined}
+          onToggleDone={() => toggle(form.event!.id, form.date)}
+          onSave={save}
+          onDelete={remove}
+          onClose={() => setForm(null)}
+        />
       )}
     </View>
   );

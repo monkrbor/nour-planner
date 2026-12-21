@@ -22,6 +22,9 @@ type Props = {
   date: ISODate;
   /** Prière touchée sur la timeline : pré-sélectionnée en création. */
   prayer?: PrayerId;
+  /** Fait ce jour-là ? Absent si l'événement n'est pas suivi ou si le jour n'est pas encore venu. */
+  done?: boolean;
+  onToggleDone: () => void;
   onSave: (draft: Draft, scope: Scope) => void;
   onDelete: (scope: Scope) => void;
   onClose: () => void;
@@ -38,7 +41,7 @@ const PICKABLE_DAYS = 28;
 type When = 'fixed' | 'before' | 'after';
 type RepeatKind = Draft['recurrence']['kind'];
 
-export default function EventForm({ event, date, prayer: presetPrayer, onSave, onDelete, onClose }: Props) {
+export default function EventForm({ event, date, prayer: presetPrayer, done, onToggleDone, onSave, onDelete, onClose }: Props) {
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
   const insets = useSafeAreaInsets();
@@ -63,6 +66,7 @@ export default function EventForm({ event, date, prayer: presetPrayer, onSave, o
   );
   const [dates, setDates] = useState<ISODate[]>(rec.kind === 'dates' ? rec.dates : [date]);
   const [color, setColor] = useState<EventColor | undefined>(event?.color);
+  const [tracked, setTracked] = useState(!!event?.tracked);
   const [error, setError] = useState<string | null>(null);
 
   const editing = !!event;
@@ -80,6 +84,7 @@ export default function EventForm({ event, date, prayer: presetPrayer, onSave, o
     return {
       title: title.trim(),
       color,
+      tracked,
       startDate,
       timing:
         when === 'fixed'
@@ -117,6 +122,14 @@ export default function EventForm({ event, date, prayer: presetPrayer, onSave, o
         </View>
 
         <ScrollView contentContainerStyle={[s.body, { paddingBottom: 40 + insets.bottom }]} keyboardShouldPersistTaps="handled">
+          {done !== undefined && (
+            <Section title={capitalize(formatLongDate(date))} s={s}>
+              <Chips s={s}>
+                <Chip s={s} label={done ? '✓ Fait' : 'Marquer comme fait'} on={done} onPress={onToggleDone} checkbox />
+              </Chips>
+            </Section>
+          )}
+
           {recurring && (
             <Section title="Appliquer à" s={s}>
               <Chips s={s}>
@@ -247,6 +260,15 @@ export default function EventForm({ event, date, prayer: presetPrayer, onSave, o
                 <Chip key={m} s={s} label={m === 0 ? "À l'heure" : `${m} min avant`} on={reminders.includes(m)} onPress={() => setReminders(toggle(reminders, m))} checkbox />
               ))}
             </Chips>
+          </Section>
+
+          <Section title="Suivi" s={s}>
+            <Chips s={s}>
+              <Chip s={s} label={tracked ? '✓ Suivi activé' : 'Activer le suivi'} on={tracked} onPress={() => setTracked(!tracked)} checkbox />
+            </Chips>
+            <Text style={s.hint}>
+              Tu pourras cocher si c'est fait et le voir dans ton calendrier.{recurring ? ' Vaut pour toute la série.' : ''}
+            </Text>
           </Section>
 
           {error && (

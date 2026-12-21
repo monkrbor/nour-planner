@@ -48,6 +48,8 @@ export interface CalendarEvent {
   title: string;
   /** Absent = carte neutre. Commune à toute la série. */
   color?: EventColor;
+  /** Suivi activé : l'événement se coche « fait » chaque jour où il a lieu. Commun à toute la série. */
+  tracked?: boolean;
   startDate: ISODate;
   timing: EventTiming;
   durationMin: number;

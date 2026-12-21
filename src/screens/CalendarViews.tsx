@@ -5,7 +5,7 @@ import { Pressable } from '../ui/motion';
 import { occurrencesForDay, timingLabel } from '../domain/anchoring';
 import { addDays, capitalize, formatLongDate, formatShortDate, minToHHmm, MONTHS, parseISODate, startOfWeek } from '../domain/dates';
 import { occurrenceOn } from '../domain/recurrence';
-import { PRAYER_LABELS, PRAYER_ORDER, type CalendarEvent, type EventColor, type ISODate, type PrayerTimes } from '../domain/types';
+import { PRAYER_LABELS, PRAYER_ORDER, type CalendarEvent, type ISODate, type PrayerTimes } from '../domain/types';
 import { fonts, useTheme, type Theme } from '../theme/theme';
 
 export type ViewId = 'jour' | 'semaine' | 'mois' | 'annee';
@@ -15,6 +15,7 @@ type Props = {
   date: ISODate;
   today: ISODate;
   events: CalendarEvent[];
+  isDone: (eventId: string, d: ISODate) => boolean;
   timesFor: (d: ISODate) => PrayerTimes;
   onOpenDay: (d: ISODate) => void;
   onOpenMonth: (d: ISODate) => void;
@@ -25,9 +26,7 @@ type Props = {
 const WEEK_LETTERS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 const pad = (n: number) => String(n).padStart(2, '0');
 
-/** Couleurs des événements d'un jour (undefined = sans couleur). */
-const colorsOn = (events: CalendarEvent[], d: ISODate): (EventColor | undefined)[] =>
-  events.filter((ev) => occurrenceOn(ev, d)).map((ev) => ev.color);
+const eventsOn = (events: CalendarEvent[], d: ISODate) => events.filter((ev) => occurrenceOn(ev, d));
 
 /** Jours affichés pour un mois : semaines complètes, du lundi au dimanche. */
 function monthGrid(date: ISODate): ISODate[] {
@@ -53,7 +52,7 @@ export default function CalendarViews(p: Props) {
 
 type Inner = Props & { s: S; theme: Theme };
 
-function Week({ date, today, events, timesFor, onOpenDay, onEditEvent, s, theme }: Inner) {
+function Week({ date, today, events, isDone, timesFor, onOpenDay, onEditEvent, s, theme }: Inner) {
   const ws = startOfWeek(date);
   return (
     <>
@@ -82,12 +81,15 @@ function Week({ date, today, events, timesFor, onOpenDay, onEditEvent, s, theme 
             {occ.map((o) => {
               const anchor = timingLabel(o.timing);
               const c = o.color && theme.event[o.color];
+              const status = !events.find((e) => e.id === o.eventId)?.tracked
+                ? null
+                : isDone(o.eventId, d) ? '✓ Fait' : d < today ? '○ Pas fait' : '○ À faire';
               return (
                 <Pressable
                   key={o.eventId}
                   onPress={() => onEditEvent(o.eventId, d)}
                   accessibilityRole="button"
-                  accessibilityLabel={[o.title, `à ${minToHHmm(o.startMin)}`, anchor].filter(Boolean).join(', ')}
+                  accessibilityLabel={[o.title, `à ${minToHHmm(o.startMin)}`, anchor, status?.slice(2)].filter(Boolean).join(', ')}
                   style={({ pressed }) => [
                     s.item,
                     c && { backgroundColor: c.bg, borderLeftColor: c.edge },
@@ -99,6 +101,7 @@ function Week({ date, today, events, timesFor, onOpenDay, onEditEvent, s, theme 
                     <Text style={s.itemTitle} numberOfLines={2}>{o.title}</Text>
                     {anchor && <Text style={s.itemMeta}>{anchor}</Text>}
                   </View>
+                  {status && <Text style={[s.itemStatus, status[0] === '✓' && { color: theme.primary }]}>{status}</Text>}
                 </Pressable>
               );
             })}
@@ -109,9 +112,9 @@ function Week({ date, today, events, timesFor, onOpenDay, onEditEvent, s, theme 
   );
 }
 
-function Month({ date, today, events, onOpenDay, s, theme }: Inner) {
+function Month({ date, today, events, isDone, onOpenDay, s, theme }: Inner) {
   const month = date.slice(0, 7);
-  const cells = useMemo(() => monthGrid(date).map((d) => ({ d, colors: colorsOn(events, d) })), [month, events]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cells = useMemo(() => monthGrid(date).map((d) => ({ d, evs: eventsOn(events, d) })), [month, events]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
       <View style={s.row} importantForAccessibility="no-hide-descendants">
@@ -120,16 +123,18 @@ function Month({ date, today, events, onOpenDay, s, theme }: Inner) {
         ))}
       </View>
       <View style={s.row}>
-        {cells.map(({ d, colors }) => {
+        {cells.map(({ d, evs }) => {
           const inMonth = d.startsWith(month);
           const isToday = d === today;
-          const n = colors.length;
+          const n = evs.length;
+          const tracked = evs.filter((e) => e.tracked);
+          const nDone = tracked.filter((e) => isDone(e.id, d)).length;
           return (
             <Pressable
               key={d}
               onPress={() => onOpenDay(d)}
               accessibilityRole="button"
-              accessibilityLabel={`${formatLongDate(d)}${n ? `, ${n} événement${n > 1 ? 's' : ''}` : ''}`}
+              accessibilityLabel={`${formatLongDate(d)}${n ? `, ${n} événement${n > 1 ? 's' : ''}` : ''}${tracked.length ? `, suivi : ${nDone} fait sur ${tracked.length}` : ''}`}
               style={({ pressed }) => [s.cell, pressed && { opacity: 0.6 }]}
             >
               <View style={[s.dayNum, isToday && { backgroundColor: theme.primary }]}>
@@ -138,9 +143,12 @@ function Month({ date, today, events, onOpenDay, s, theme }: Inner) {
                 </Text>
               </View>
               <View style={s.dots}>
-                {colors.slice(0, 3).map((c, i) => (
-                  <View key={i} style={[s.dot, { backgroundColor: c ? theme.event[c].edge : theme.textMuted }]} />
-                ))}
+                {evs.slice(0, 3).map((e) => {
+                  const c = e.color ? theme.event[e.color].edge : theme.textMuted;
+                  // Suivi : ✓ si fait, cercle vide sinon. Sans suivi : point plein.
+                  if (e.tracked && isDone(e.id, d)) return <Text key={e.id} style={[s.tick, { color: c }]}>✓</Text>;
+                  return <View key={e.id} style={[s.dot, e.tracked ? { borderWidth: 1.5, borderColor: c } : { backgroundColor: c }]} />;
+                })}
                 {n > 3 && <Text style={s.more}>+{n - 3}</Text>}
               </View>
             </Pressable>
@@ -157,7 +165,7 @@ function Year({ date, today, events, onOpenMonth, s, theme }: Inner) {
     () =>
       MONTHS.map((name, m) => {
         const first = `${y}-${pad(m + 1)}-01`;
-        const busy = new Set(monthGrid(first).filter((d) => d.startsWith(first.slice(0, 7)) && colorsOn(events, d).length));
+        const busy = new Set(monthGrid(first).filter((d) => d.startsWith(first.slice(0, 7)) && eventsOn(events, d).length));
         return { name, first, cells: monthGrid(first), busy };
       }),
     [y, events],
@@ -228,6 +236,9 @@ const makeStyles = (t: Theme) =>
     itemTime: { fontFamily: fonts.bold, fontSize: 15, color: t.text, width: 48 },
     itemTitle: { fontFamily: fonts.bold, fontSize: 16, color: t.text },
     itemMeta: { fontFamily: fonts.regular, fontSize: 13, color: t.textMuted },
+
+    itemStatus: { fontFamily: fonts.bold, fontSize: 14, color: t.textMuted },
+    tick: { fontFamily: fonts.bold, fontSize: 12, lineHeight: 12 },
 
     row: { flexDirection: 'row', flexWrap: 'wrap' },
     headCell: { width: `${100 / 7}%`, textAlign: 'center', fontFamily: fonts.bold, fontSize: 13, color: t.textMuted, paddingVertical: 6 },

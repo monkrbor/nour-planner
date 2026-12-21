@@ -43,3 +43,6 @@ yarn-error.*
 # Cloudflare
 .wrangler/
 .dev.vars
+
+# Clé de signature Android (copie de secours des secrets GitHub)
+.signature/

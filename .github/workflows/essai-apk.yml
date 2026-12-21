@@ -1,4 +1,4 @@
-# Essai sur un Android virtuel, sans clé ni publication (branche essai-apk seulement).
+# Essai sur un Android virtuel, sans publication (branche essai-apk seulement).
 name: Essai APK
 on:
   push:
@@ -15,7 +15,12 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.7' }
-      - run: |
+      - env:
+          APK_KEY: ${{ secrets.APK_KEY }}
+          KS_PASS: ${{ secrets.APK_PASS }}
+          KS_FILE: ${{ runner.temp }}/nour.p12
+        run: |
+          echo "$APK_KEY" | base64 -d > "$KS_FILE"
           D=apk/app/src/main/res/drawable-nodpi; mkdir -p $D
           cp assets/android-icon-background.png $D/ic_background.png
           cp assets/android-icon-foreground.png $D/ic_foreground.png

@@ -19,6 +19,7 @@ adb('shell', 'monkey', '-p', 'app.nourplanner', '-c', 'android.intent.category.L
 time.sleep(20); shot('1-ouverture')
 tap('Plus tard'); tap('Paramètres.*'); shot('2-parametres')
 tap('Activer'); shot('3-demande'); tap('Allow|Autoriser', 6, False); tap('Allow|Autoriser', 2, False); shot('4-active')
+adb('shell', 'cmd', 'statusbar', 'collapse'); time.sleep(1)
 tap('Tester'); time.sleep(12); shot('5-teste')
 n = adb('shell', 'dumpsys', 'notification', '--noredact').decode('utf8', 'ignore')
 found = [l.strip()[:200] for l in n.splitlines() if re.search(r'NotificationRecord.*(nourplanner|chrome)|Test de rappel|tout fonctionne', l)]

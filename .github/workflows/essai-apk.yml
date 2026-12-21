@@ -2,6 +2,10 @@
 name: Essai APK
 on:
   workflow_dispatch:
+    inputs:
+      versions:
+        description: "Versions d'Android, par exemple [33, 34, 35]"
+        default: '[33, 34, 35]'
 permissions:
   contents: read
 jobs:
@@ -10,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        android: [33, 34, 35]
+        android: ${{ fromJSON(inputs.versions || '[33, 34, 35]') }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4

@@ -1,0 +1,50 @@
+# Construit l'application Android (APK) et la publie dans la release « apk ».
+# Lien fixe : releases/latest/download/NourPlanner.apk
+# La clé de signature vient des secrets APK_KEY et APK_PASS : toujours la même, sinon une mise à jour obligerait à désinstaller.
+name: APK Android
+on:
+  push:
+    branches: [main]
+    paths: ['apk/**', 'assets/android-*', '.github/workflows/apk.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Construire
+        env:
+          APK_KEY: ${{ secrets.APK_KEY }}
+          KS_PASS: ${{ secrets.APK_PASS }}
+          KS_FILE: ${{ runner.temp }}/nour.p12
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 1.${{ github.run_number }}
+        run: |
+          echo "$APK_KEY" | base64 -d > "$KS_FILE"
+          D=apk/app/src/main/res/drawable-nodpi; mkdir -p $D
+          cp assets/android-icon-background.png $D/ic_background.png
+          cp assets/android-icon-foreground.png $D/ic_foreground.png
+          cp assets/android-icon-monochrome.png $D/ic_notification.png
+          gradle -p apk assembleRelease --no-daemon
+          cp apk/app/build/outputs/apk/release/app-release.apk NourPlanner.apk
+      - name: Vérifier que la signature est celle annoncée par le site
+        run: |
+          FP=$("$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)/apksigner" verify --print-certs NourPlanner.apk | sed -n 's/.*SHA-256 digest: //p' | head -1)
+          grep -oE '([0-9A-F]{2}:){31}[0-9A-F]{2}' public/.well-known/assetlinks.json | tr -d ':' | tr 'A-F' 'a-f' | grep -qx "$FP"
+      - name: Publier
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view apk >/dev/null 2>&1 || gh release create apk --target "$GITHUB_SHA" --title "Nour Planner pour Android" --latest --notes "Télécharge NourPlanner.apk sur ton téléphone Android. Mode d'emploi : https://nour-planner.nour-planner.workers.dev/aide?android#apk"
+          gh release upload apk NourPlanner.apk --clobber

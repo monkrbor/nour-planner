@@ -173,6 +173,7 @@ async function eventsRun() {
     return a.js("const r = text().includes(\"Revenir à aujourd'hui\"); if (r) await tap('Revenir à'); return r");
   });
   await test('Ramadan et Jumu’a ajoutés', () => a.js("await tap('Paramètres'); els().filter((e) => e.textContent === 'Ajouter')[0].click(); await sleep(600); const r = text().includes('✓ Ajoutés'); await tap('Fermer'); const d = events().find((e) => e.id === 'suhour').recurrence.dates; return r && d.length > 28 && events().some((e) => e.id === 'jumua') && 'Ramadan le ' + d[0]"));
+  await test('Jeûnes surérogatoires : ajouter, puis retirer', () => a.js("await tap('Paramètres'); const b = (l) => els().find((e) => e.getAttribute('role') === 'checkbox' && e.textContent.replace('✓ ', '') === l); b('Lundi et jeudi').click(); await sleep(600); b('Jours blancs').click(); await sleep(600); const next = /Prochain jeûne : (.*)/.exec(text())?.[1]; const on = b('Jours blancs').getAttribute('aria-checked'); b('Jours blancs').click(); await sleep(600); const off = b('Jours blancs').getAttribute('aria-checked'); await tap('Fermer'); const ids = events().map((e) => e.id); return on === 'true' && off === 'false' && ids.includes('iftar-lundi-jeudi') && !ids.includes('iftar-blancs') && 'prochain : ' + next"));
   await test('Tout est gardé après fermeture', async () => {
     const before = await a.js('return localStorage["nour.events.v1"]');
     await a.open();

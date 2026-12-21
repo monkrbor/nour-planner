@@ -1,8 +1,7 @@
-# Essai sur un Android virtuel, sans publication (branche essai-apk seulement).
+# Essai de l'APK sur un Android virtuel, sans publication : Actions → Essai APK → Run workflow.
 name: Essai APK
 on:
-  push:
-    branches: [essai-apk]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:

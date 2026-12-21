@@ -106,6 +106,15 @@ L'app s'ouvre sur l'adresse affichée par la dernière commande. Aucun compte n'
 6. Mets en ligne avec `npm run deploy`, puis enregistre la clé **privée** avec `npx wrangler secret put VAPID_PRIVATE_JWK`.
 7. Remplace l'adresse du site dans `public/index.html` et `public/aide.html`, puis relance `npm run deploy`.
 
+### Application Android (APK), facultatif
+
+Le dossier `apk/` contient une petite appli qui ouvre le site en plein écran avec Chrome. GitHub Actions la construit (`.github/workflows/apk.yml`) et la publie dans la release « apk ». L'agenda et l'interface viennent du site : reconstruire l'APK n'est utile que si `apk/` ou l'icône change.
+
+1. Remplace l'adresse dans `apk/app/src/main/res/values/values.xml` et `applicationId` dans `apk/app/build.gradle`.
+2. Crée une clé de signature PKCS12 avec l'alias `nour`, par exemple avec `openssl` ou `keytool`. Garde-la hors de git : sans elle, une mise à jour oblige à désinstaller l'appli.
+3. Ajoute deux secrets au dépôt GitHub : `APK_KEY` (le fichier en base64) et `APK_PASS` (son mot de passe).
+4. Mets l'empreinte SHA-256 du certificat et ton `applicationId` dans `public/.well-known/assetlinks.json`, puis mets le site en ligne. Sans ce fichier, une barre d'adresse reste visible.
+
 ## Limites connues
 
 - L'offre gratuite permet environ 45 rappels par minute. Au-delà, ils partent la minute suivante.

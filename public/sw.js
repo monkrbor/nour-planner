@@ -1,6 +1,6 @@
 // Service worker : app utilisable hors connexion + affichage des rappels envoyés par le serveur.
 // À changer si une image sans empreinte change (icônes, images du guide) : les copies gardées passent avant le réseau.
-const CACHE = 'nour-planner-3';
+const CACHE = 'nour-planner-4';
 
 // Nouveau cache rempli avant de supprimer l'ancien : l'app reste ouvrable hors connexion pendant le changement.
 self.addEventListener('install', (e) => e.waitUntil(fetch('/').then((res) => savePage(res, '/')).then(() => self.skipWaiting())));

@@ -67,6 +67,15 @@ L'app n'est pas dans le Play Store. Tout se fait dans **Chrome**.
 
 <p align="center"><img src="public/aide/android-1.png" width="230" alt="Dessin : le menu trois points, puis Ajouter à l'écran d'accueil" /></p>
 
+**Autre façon : le fichier APK.** L'app est la même. Garde une seule des deux, sinon tu auras deux icônes. Il faut Android 8 ou plus, et Chrome.
+
+1. Sur ton téléphone, télécharge **[NourPlanner.apk](https://github.com/monkrbor/nour-planner/releases/latest/download/NourPlanner.apk)**. Si Chrome dit que le fichier peut être dangereux, touche **Télécharger quand même** : il le dit pour tous les fichiers de ce type.
+2. Touche **Ouvrir**. Si le téléphone bloque les « applis inconnues », touche **Paramètres**, allume **Autoriser cette source**, puis reviens.
+3. Touche **Installer**, puis **Ouvrir**. Si Play Protect affiche un message : **Plus de détails**, puis **Installer quand même**.
+4. Éteins ensuite **Autoriser cette source**.
+
+Télécharge l'APK seulement avec ce lien. Sur Samsung, si le **Bloqueur automatique** refuse, installe l'app avec Chrome.
+
 ## Installer sur un ordinateur
 
 Tu peux utiliser **[l'app](https://nour-planner.nour-planner.workers.dev)** sans rien installer. Pour avoir sa propre fenêtre :
@@ -125,6 +134,7 @@ Exemple : du sport après le Maghreb.
 | Changer quelque chose | Touche-le, change-le, puis **Enregistrer** |
 | Supprimer | Touche-le, descends, puis **Supprimer** |
 | Ajouter le Ramadan et le vendredi | ⚙, puis **Ajouter** à la ligne « Ramadan et Jumu'a » |
+| Ajouter des jeûnes (lundi et jeudi, jours blancs, Arafat…) | ⚙ → **Jeûnes surérogatoires**, puis touche ceux que tu veux |
 | Avoir le même agenda sur deux appareils | Premier appareil : ⚙ → Plus d'options → **Mon lien privé**. Deuxième : **Coller un lien** |
 | Montrer l'app à un ami | ⚙ → **Partager l'app** (ton agenda n'est pas partagé) |
 | Avoir les alertes sans internet (iPhone, Mac) | ⚙ → Plus d'options → **Calendrier** |

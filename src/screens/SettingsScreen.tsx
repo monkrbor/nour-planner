@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { eraseSave, linkUrl, linkWith } from '../data/sync';
 import { formatShortDate, minToHHmm, toISODate } from '../domain/dates';
-import { ISLAMIC_IDS, islamicEvents } from '../domain/hijri';
+import { FASTS, hasFast, hijriLabel, ISLAMIC_IDS, islamicEvents, nextFast, toggleFast } from '../domain/hijri';
 import type { MosqueSettings } from '../domain/prayerCalc';
 import type { Reminder } from '../domain/reminders';
 import type { CalendarEvent } from '../domain/types';
@@ -86,6 +86,7 @@ export default function SettingsScreen(p: Props) {
     );
   }
 
+  const fast = nextFast(p.events, today);
   const r = p.nextReminder;
   const reminderText =
     p.scheduled === false
@@ -146,6 +147,27 @@ export default function SettingsScreen(p: Props) {
               />
             )}
           </Row>
+
+          {hijriLabel(today) && (
+            <Row
+              s={s}
+              title="Jeûnes surérogatoires"
+              text={`Touche ceux que tu veux faire. Le suhour et l'iftar s'ajoutent à ton agenda, avec un rappel la veille.${fast ? `\nProchain jeûne : ${fast === today ? "aujourd'hui" : formatShortDate(fast)}` : ''}`}
+            >
+              {FASTS.map((f) => (
+                <Action
+                  key={f.id}
+                  s={s}
+                  label={f.label}
+                  on={hasFast(p.events, f.id)}
+                  onPress={() => {
+                    p.updateEvents((evs) => toggleFast(evs, f.id, today));
+                    haptic.success();
+                  }}
+                />
+              ))}
+            </Row>
+          )}
 
           {web && (
             <>
@@ -209,10 +231,16 @@ function Row({ title, text, alert, children, s }: { title: string; text: string;
   );
 }
 
-function Action({ label, onPress, s }: { label: string; onPress: () => void; s: S }) {
+/** `on` : bouton qui s'allume et s'éteint, plutôt qu'une action. */
+function Action({ label, onPress, on, s }: { label: string; onPress: () => void; on?: boolean; s: S }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [s.action, pressed && { opacity: 0.7 }]}>
-      <Text style={s.actionText}>{label}</Text>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole={on === undefined ? 'button' : 'checkbox'}
+      aria-checked={on}
+      style={({ pressed }) => [s.action, on && s.actionOn, pressed && { opacity: 0.7 }]}
+    >
+      <Text style={[s.actionText, on && s.actionTextOn]}>{on ? `✓ ${label}` : label}</Text>
     </Pressable>
   );
 }
@@ -239,5 +267,7 @@ const makeStyles = (t: Theme) =>
     alert: { color: t.now },
     actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
     action: { minHeight: 44, marginTop: 10, paddingHorizontal: 16, borderRadius: 12, borderWidth: 1.5, borderColor: t.primary, justifyContent: 'center' },
+    actionOn: { backgroundColor: t.primary },
+    actionTextOn: { color: t.onPrimary },
     actionText: { fontFamily: fonts.bold, fontSize: 15, color: t.primary },
   });

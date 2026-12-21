@@ -35,6 +35,7 @@ type Props = {
 const DURATIONS = [15, 30, 45, 60, 90, 120];
 const OFFSETS = [0, 10, 15, 30];
 const REMINDERS = [0, 5, 10, 15, 30, 60];
+const before = (m: number) => `${m > 60 ? formatDuration(m) : `${m} min`} avant`;
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0]; // lundi d'abord
 const WEEKDAY_LABELS = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
 // shortcut: dates cochées sur 4 semaines seulement ; passer à un mini-calendrier mensuel avec la vue mois.
@@ -268,11 +269,11 @@ export default function EventForm({ event, date, prayer: presetPrayer, time: pre
 
             <Line
               {...line('Rappel')}
-              value={[...reminders].sort((a, b) => b - a).map((m) => (m === 0 ? "à l'heure" : `${m} min avant`)).join(', ') || 'Aucun'}
+              value={[...reminders].sort((a, b) => b - a).map((m) => (m === 0 ? "à l'heure" : before(m))).join(', ') || 'Aucun'}
             >
               <Chips s={s}>
-                {REMINDERS.map((m) => (
-                  <Chip key={m} s={s} label={m === 0 ? "À l'heure" : `${m} min avant`} on={reminders.includes(m)} onPress={() => setReminders(toggle(reminders, m))} checkbox />
+                {[...new Set([...REMINDERS, ...(init.reminders ?? [])])].map((m) => (
+                  <Chip key={m} s={s} label={m === 0 ? "À l'heure" : before(m)} on={reminders.includes(m)} onPress={() => setReminders(toggle(reminders, m))} checkbox />
                 ))}
               </Chips>
             </Line>

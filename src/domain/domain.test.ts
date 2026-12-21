@@ -263,4 +263,28 @@ describe('calendrier hégirien', () => {
     expect([r[0], r[r.length - 1], r.length]).toEqual(['2027-02-08', '2027-03-08', 29]);
     expect(islamicEvents('2026-12-18').map((e: { id: string }) => e.id)).toEqual(['suhour', 'iftar', 'jumua']);
   });
+
+  test('jeûnes surérogatoires', () => {
+    const { FASTS, hasFast, nextFast, toggleFast } = require('./hijri');
+    const datesOf = (evs: CalendarEvent[], id: string) => (evs.find((e) => e.id === id)?.recurrence as { dates: string[] }).dates;
+    const all: CalendarEvent[] = FASTS.reduce((evs: CalendarEvent[], f: { id: string }) => toggleFast(evs, f.id, '2026-12-21'), []);
+    expect(all).toHaveLength(10);
+    const every = all.filter((e) => e.id.startsWith('iftar-')).flatMap((e) => datesOf(all, e.id));
+    expect(new Set(every).size).toBe(every.length); // un jour qui compte pour deux n'est pas doublé
+    // Ramadan 1448, Aïd al-Fitr (9 mars), Aïd al-Adha et les trois jours suivants (16 au 19 mai).
+    const banned = (d: string) => (d >= '2027-02-08' && d <= '2027-03-09') || (d >= '2027-05-16' && d <= '2027-05-19');
+    expect(every.filter(banned)).toEqual([]);
+    expect(datesOf(all, 'iftar-arafat')[0]).toBe('2027-05-15');
+    expect(datesOf(all, 'iftar-achoura').slice(0, 2)).toEqual(['2027-06-14', '2027-06-15']);
+    expect(datesOf(all, 'iftar-chawwal').slice(0, 6)).toEqual(['2027-03-10', '2027-03-11', '2027-03-12', '2027-03-13', '2027-03-14', '2027-03-15']);
+
+    // Retirer un jeûne laisse les autres, leurs jours passés et les réglages de l'utilisateur.
+    const mine = all.map((e) => (e.id === 'suhour-lundi-jeudi' ? { ...e, title: 'Mon suhour' } : e));
+    const later: CalendarEvent[] = toggleFast(mine, 'blancs', '2027-01-15');
+    expect(hasFast(later, 'blancs')).toBe(false);
+    expect(later.find((e) => e.id === 'suhour-lundi-jeudi')?.title).toBe('Mon suhour');
+    expect(datesOf(later, 'iftar-lundi-jeudi')[0]).toBe(datesOf(all, 'iftar-lundi-jeudi')[0]);
+    expect(nextFast(later, '2027-01-15')).toBe('2027-01-18');
+    expect(nextFast([], '2027-01-15')).toBeNull();
+  });
 });

@@ -178,8 +178,11 @@ function kindOf(param, family) {
   return Object.keys(WIDGETS).find((k) => p && (p.startsWith(k) || k.startsWith(p))) ?? (family === 'large' ? 'journee' : 'priere');
 }
 
-function build(d, kind, family, now) {
+function build(d, kind, family, now, url) {
   const w = new ListWidget();
+  // Ouvre l'app de l'écran d'accueil ; une adresse https ouvrirait Safari, qui a un autre stockage.
+  // shortcut: `webapp://` n'est pas documenté par Apple ; si l'iPhone le refuse, passer par un raccourci (shortcuts://run-shortcut).
+  w.url = `webapp://${url}/`;
   if (!family.startsWith('accessory')) w.backgroundColor = dyn((t) => t.bg);
   if (!d) {
     text(w, 'Ouvre Nour Planner avec internet, puis attends quelques minutes.', 13).lineLimit = 0;
@@ -222,7 +225,7 @@ module.exports.run = async ({ url, key }) => {
 
   if (config.runsInWidget || config.runsInAccessoryWidget) {
     const family = config.widgetFamily ?? 'medium';
-    Script.setWidget(build(d, kindOf(args.widgetParameter, family), family, now));
+    Script.setWidget(build(d, kindOf(args.widgetParameter, family), family, now, url));
     return;
   }
 
@@ -236,6 +239,6 @@ module.exports.run = async ({ url, key }) => {
   const i = await menu.presentSheet();
   if (i < 0) return;
   const large = kinds[i] === 'journee';
-  const w = build(d, kinds[i], large ? 'large' : 'medium', now);
+  const w = build(d, kinds[i], large ? 'large' : 'medium', now, url);
   await (large ? w.presentLarge() : w.presentMedium());
 };

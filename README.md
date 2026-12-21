@@ -134,7 +134,8 @@ Exemple : du sport après le Maghreb.
 | Changer quelque chose | Touche-le, change-le, puis **Enregistrer** |
 | Supprimer | Touche-le, descends, puis **Supprimer** |
 | Ajouter le Ramadan et le vendredi | ⚙, puis **Ajouter** à la ligne « Ramadan et Jumu'a » |
-| Ajouter des jeûnes (lundi et jeudi, jours blancs, Arafat…) | ⚙ → **Jeûnes surérogatoires**, puis touche ceux que tu veux |
+| Noter les jours où j'ai jeûné | ⚙ → **Suivi du jeûne**, puis **Oui** ou **Non** |
+| Ajouter des jeûnes (lundi et jeudi, jours blancs, Arafat…) | ⚙ → ligne **Jeûne**, puis touche ceux que tu veux |
 | Avoir le même agenda sur deux appareils | Premier appareil : ⚙ → Plus d'options → **Mon lien privé**. Deuxième : **Coller un lien** |
 | Montrer l'app à un ami | ⚙ → **Partager l'app** (ton agenda n'est pas partagé) |
 | Avoir les alertes sans internet (iPhone, Mac) | ⚙ → Plus d'options → **Calendrier** |

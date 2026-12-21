@@ -12,16 +12,28 @@ function make(opts: Intl.DateTimeFormatOptions) {
   }
 }
 const long = make({ day: 'numeric', month: 'long', year: 'numeric' });
-const num = make({ day: 'numeric', month: 'numeric' });
+const num = make({ day: 'numeric', month: 'numeric', year: 'numeric' });
 
 /** « 8 rajab 1448 », ou null. */
 export const hijriLabel = (date: ISODate) => long?.format(parseISODate(date)).replace(/\s*AH$/, '') ?? null;
 
-/** Jour et mois hégiriens (mois 1 … 12 ; 9 = Ramadan), ou null. */
-function hijriDay(date: ISODate): { day: number; month: number } | null {
+/** Jour, mois (1 … 12 ; 9 = Ramadan) et année hégiriens, ou null. */
+export function hijriDay(date: ISODate): { day: number; month: number; year: number } | null {
   const parts = num?.formatToParts(parseISODate(date));
   const n = (type: string) => Number(parts?.find((p) => p.type === type)?.value);
-  return parts ? { day: n('day'), month: n('month') } : null;
+  return parts ? { day: n('day'), month: n('month'), year: n('year') } : null;
+}
+
+/** Jours du mois hégirien qui contient `date`, ou d'un mois avant ou après (`offset`). */
+export function hijriMonthDays(date: ISODate, offset = 0): ISODate[] {
+  let first = addDays(date, 1 - hijriDay(date)!.day);
+  for (let i = 0; i < Math.abs(offset); i++) {
+    const other = offset > 0 ? addDays(first, 30) : addDays(first, -1);
+    first = addDays(other, 1 - hijriDay(other)!.day);
+  }
+  const days = [first];
+  while (hijriDay(addDays(days[days.length - 1], 1))!.day !== 1) days.push(addDays(days[days.length - 1], 1));
+  return days;
 }
 
 export const hijriMonth = (date: ISODate): number | null => hijriDay(date)?.month ?? null;

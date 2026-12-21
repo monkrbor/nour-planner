@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { newId, useDone, useEvents, useMosque, useHiddenTips } from '../data/eventsStore';
 import { useSync } from '../data/sync';
-import { streak, toggleDone } from '../domain/done';
+import { setFasted, streak, toggleDone } from '../domain/done';
 import { hijriLabel } from '../domain/hijri';
 import { fetchMosque } from '../data/mawaqit';
 import type { Draft } from '../domain/draft';
@@ -14,6 +14,7 @@ import { upcomingOccurrences, upcomingReminders, type Reminder } from '../domain
 import { enableNotifications, needsInstall, openGuide, scheduleReminders, useInstall, type ScheduleResult } from '../notifications';
 import EventForm, { type Scope } from './EventForm';
 import MosqueScreen from './MosqueScreen';
+import FastScreen from './FastScreen';
 import SettingsScreen from './SettingsScreen';
 import CalendarViews, { type ViewId } from './CalendarViews';
 import { dayBlocks, DEFAULT_PRAYER_BLOCK_MIN, timingLabel } from '../domain/anchoring';
@@ -57,6 +58,7 @@ export default function DayScreen() {
   const [mosque, updateMosque] = useMosque();
   const [mosqueOpen, setMosqueOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [fastsOpen, setFastsOpen] = useState(false);
   const [scheduled, setScheduled] = useState<ScheduleResult>(null);
   const [nextReminder, setNextReminder] = useState<Reminder | null>(null);
   const [now, setNow] = useState(nowMinutes);
@@ -530,7 +532,27 @@ export default function DayScreen() {
           scheduled={scheduled}
           setScheduled={setScheduled}
           nextReminder={nextReminder}
+          onOpenFasts={() => {
+            setSettingsOpen(false);
+            setFastsOpen(true);
+          }}
           onClose={() => setSettingsOpen(false)}
+        />
+      )}
+
+      {fastsOpen && done && (
+        <FastScreen
+          done={done}
+          today={today}
+          onAnswer={(day, yes) => {
+            haptic.select();
+            updateDone((d) => setFasted(d, day, yes, today));
+          }}
+          onReminders={() => {
+            setFastsOpen(false);
+            setSettingsOpen(true);
+          }}
+          onClose={() => setFastsOpen(false)}
         />
       )}
 

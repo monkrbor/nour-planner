@@ -16,6 +16,7 @@ import { widgetLoader } from '../widget/loader';
 type Props = {
   mosque: MosqueSettings;
   onOpenMosque: () => void;
+  onOpenFasts: () => void;
   events: CalendarEvent[];
   updateEvents: (fn: (evs: CalendarEvent[]) => CalendarEvent[]) => void;
   scheduled: ScheduleResult;
@@ -151,9 +152,11 @@ export default function SettingsScreen(p: Props) {
           {hijriLabel(today) && (
             <Row
               s={s}
-              title="Jeûnes surérogatoires"
-              text={`Touche ceux que tu veux faire. Le suhour et l'iftar s'ajoutent à ton agenda, avec un rappel la veille.${fast ? `\nProchain jeûne : ${fast === today ? "aujourd'hui" : formatShortDate(fast)}` : ''}`}
+              title="Jeûne"
+              text={`Note les jours où tu as jeûné. Plus bas, choisis tes jeûnes surérogatoires : le suhour et l'iftar s'ajoutent à ton agenda, avec un rappel la veille.${fast ? `\nProchain jeûne : ${fast === today ? "aujourd'hui" : formatShortDate(fast)}` : ''}`}
             >
+              <Action s={s} label="Suivi du jeûne" onPress={p.onOpenFasts} />
+              <View style={s.break} />
               {FASTS.map((f) => (
                 <Action
                   key={f.id}
@@ -267,6 +270,7 @@ const makeStyles = (t: Theme) =>
     alert: { color: t.now },
     actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
     action: { minHeight: 44, marginTop: 10, paddingHorizontal: 16, borderRadius: 12, borderWidth: 1.5, borderColor: t.primary, justifyContent: 'center' },
+    break: { width: '100%' },
     actionOn: { backgroundColor: t.primary },
     actionTextOn: { color: t.onPrimary },
     actionText: { fontFamily: fonts.bold, fontSize: 15, color: t.primary },

@@ -264,6 +264,21 @@ describe('calendrier hégirien', () => {
     expect(islamicEvents('2026-12-18').map((e: { id: string }) => e.id)).toEqual(['suhour', 'iftar', 'jumua']);
   });
 
+  test('mois hégirien et suivi du jeûne', () => {
+    const { hijriDay, hijriMonthDays } = require('./hijri');
+    const { fasted, setFasted, toggleDone } = require('./done');
+    expect(hijriDay('2026-12-21')).toEqual({ day: 12, month: 7, year: 1448 });
+    const rajab = hijriMonthDays('2026-12-21');
+    expect([rajab[0], rajab[rajab.length - 1]]).toEqual(['2026-12-10', '2027-01-08']);
+    expect(hijriMonthDays('2026-12-21', 2)[0]).toBe('2027-02-08'); // 1er Ramadan
+    expect(hijriMonthDays('2026-12-21', -1)[0]).toBe('2026-11-11');
+    let d = setFasted({}, '2026-12-21', true, '2026-12-21');
+    expect(fasted(d, '2026-12-21')).toBe(true);
+    d = toggleDone(setFasted(d, '2026-12-21', false, '2026-12-21'), '2026-12-22', 'iftar-blancs', '2026-12-22');
+    expect([fasted(d, '2026-12-21'), fasted(d, '2026-12-22')]).toEqual([false, true]); // un iftar coché compte
+    expect(fasted(setFasted(d, '2026-12-22', false, '2026-12-22'), '2026-12-22')).toBe(false); // « Non » le décoche
+  });
+
   test('jeûnes surérogatoires', () => {
     const { FASTS, hasFast, nextFast, toggleFast } = require('./hijri');
     const datesOf = (evs: CalendarEvent[], id: string) => (evs.find((e) => e.id === id)?.recurrence as { dates: string[] }).dates;

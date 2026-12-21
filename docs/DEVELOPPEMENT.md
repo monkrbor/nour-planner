@@ -63,6 +63,7 @@ L'app s'ouvre sur l'adresse affichée par la dernière commande. Aucun compte n'
 | Le formulaire et ses vérifications | `src/screens/EventForm.tsx` et `src/domain/draft.ts` |
 | La vue Jour | `src/screens/DayScreen.tsx` |
 | Les vues Semaine, Mois et Année | `src/screens/CalendarViews.tsx` |
+| Le suivi du jeûne | `src/screens/FastScreen.tsx` et `src/domain/done.ts` |
 | Les paramètres | `src/screens/SettingsScreen.tsx` (une ligne = un composant `Row`) |
 | Les répétitions et les exceptions | `src/domain/recurrence.ts` |
 | L'heure d'un événement par rapport à une prière | `src/domain/anchoring.ts` |

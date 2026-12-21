@@ -288,7 +288,7 @@ export default function EventForm({ event, date, prayer: presetPrayer, time: pre
                         onPress={() => setColor(c)}
                         accessibilityRole="radio"
                         accessibilityLabel={c ? theme.event[c].label : 'Aucune couleur'}
-                        accessibilityState={{ selected: on }}
+                        aria-checked={on}
                         style={({ pressed }) => [
                           s.swatch,
                           { backgroundColor: c ? theme.event[c].edge : theme.surface },
@@ -376,7 +376,7 @@ function Chip({ label, on, onPress, s, checkbox }: { label: string; on: boolean;
     <Pressable
       onPress={onPress}
       accessibilityRole={checkbox ? 'checkbox' : 'radio'}
-      accessibilityState={checkbox ? { checked: on } : { selected: on }}
+      aria-checked={on}
       style={({ pressed }) => [s.chip, on && s.chipOn, pressed && { opacity: 0.7 }]}
     >
       <Text style={[s.chipText, on && s.chipTextOn]}>{label}</Text>

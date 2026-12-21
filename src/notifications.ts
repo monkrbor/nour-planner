@@ -17,6 +17,7 @@ export type ScheduleResult = number | false | null | 'ask' | 'install';
 
 export const needsInstall = () => false;
 export const forgetDevice = async () => {};
+export const device = 'iphone' as 'iphone' | 'android' | 'ordinateur';
 export const openGuide = (_part?: string) => {};
 export const useInstall = (): (() => void) | null => null;
 

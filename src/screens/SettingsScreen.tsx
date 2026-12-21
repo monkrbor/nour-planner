@@ -8,7 +8,7 @@ import { ISLAMIC_IDS, islamicEvents } from '../domain/hijri';
 import type { MosqueSettings } from '../domain/prayerCalc';
 import type { Reminder } from '../domain/reminders';
 import type { CalendarEvent } from '../domain/types';
-import { addToCalendar, enableNotifications, forgetDevice, openGuide, testReminder, type ScheduleResult } from '../notifications';
+import { addToCalendar, device, enableNotifications, forgetDevice, openGuide, testReminder, type ScheduleResult } from '../notifications';
 import { fonts, useTheme, type Theme } from '../theme/theme';
 import { haptic, Pressable } from '../ui/motion';
 import { widgetLoader } from '../widget/loader';
@@ -58,7 +58,7 @@ export default function SettingsScreen(p: Props) {
   async function copyWidget() {
     try {
       await navigator.clipboard.writeText(widgetLoader());
-      say('widget', 'Script copié. Dans Scriptable : touche +, colle, puis OK.');
+      say('widget', 'Script copié. Dans Scriptable : touche +, colle, puis « Done ».');
     } catch {
       say('widget', 'Copie impossible. Réessaie.');
     }
@@ -82,7 +82,7 @@ export default function SettingsScreen(p: Props) {
       'reminders',
       ok
         ? web ? 'Test envoyé : notification dans quelques secondes' : 'Test envoyé : notification dans 10 s (sonnerie activée)'
-        : 'Test impossible : vérifie ta connexion et les notifications',
+        : 'Test impossible. Vérifie ta connexion, puis réessaie.',
     );
   }
 
@@ -90,14 +90,14 @@ export default function SettingsScreen(p: Props) {
   const reminderText =
     p.scheduled === false
       ? web
-        ? 'Notifications refusées : autorise-les dans Réglages → Notifications → Nour Planner.'
+        ? 'Notifications bloquées sur cet appareil. Le guide te montre comment les autoriser.'
         : 'Notifications désactivées : active-les dans Réglages → Expo Go.'
       : p.scheduled === 'install'
         ? "Installe d'abord l'app sur ton téléphone. Le guide te montre comment."
         : p.scheduled === 'ask'
           ? 'Désactivés sur cet appareil.'
           : p.scheduled === null
-            ? 'État inconnu : vérifie ta connexion.'
+            ? 'Pas de réponse du serveur. Vérifie ta connexion, puis réessaie.'
             : r
               ? `Prochain : ${r.title}, ${toISODate(r.at) === today ? '' : `${formatShortDate(toISODate(r.at))} `}à ${minToHHmm(r.at.getHours() * 60 + r.at.getMinutes())}`
               : 'Aucun rappel à venir.';
@@ -125,6 +125,10 @@ export default function SettingsScreen(p: Props) {
 
           <Row s={s} title="Rappels" text={msg.reminders ?? reminderText} alert={p.scheduled === false}>
             {p.scheduled === 'ask' && <Action s={s} label="Activer" onPress={() => enableNotifications().then(p.setScheduled)} />}
+            {web && p.scheduled === null && <Action s={s} label="Réessayer" onPress={() => enableNotifications().then(p.setScheduled)} />}
+            {web && (p.scheduled === false || p.scheduled === 'install') && (
+              <Action s={s} label="Voir comment" onPress={() => openGuide(p.scheduled === false ? 'bloquees' : 'installer')} />
+            )}
             {typeof p.scheduled === 'number' && <Action s={s} label="Tester" onPress={test} />}
           </Row>
 
@@ -151,17 +155,20 @@ export default function SettingsScreen(p: Props) {
               {!more && (
                 <Pressable onPress={() => setMore(true)} accessibilityRole="button" style={s.more}>
                   <Text style={s.title}>Plus d'options</Text>
-                  <Text style={s.text}>{apple ? 'Widgets, calendrier, autres appareils, confidentialité' : 'Autres appareils, confidentialité'}</Text>
+                  <Text style={s.text}>{apple ? device === 'iphone' ? 'Widgets, calendrier, autres appareils, confidentialité' : 'Calendrier, autres appareils, confidentialité' : 'Autres appareils, confidentialité'}</Text>
                 </Pressable>
               )}
               {more && apple && (
                 <>
-                  <Row s={s} title="Calendrier de l'iPhone" text="Tes événements et leurs alertes, même sans internet. À ajouter une seule fois.">
+                  <Row s={s} title={device === 'iphone' ? "Calendrier de l'iPhone" : 'Calendrier du Mac'} text="Tes événements et leurs alertes, même sans internet. À ajouter une seule fois.">
                     <Action s={s} label="Ajouter" onPress={addToCalendar} />
                   </Row>
-                  <Row s={s} title="Widgets iPhone" text={msg.widget ?? "Avec l'app gratuite Scriptable. Ne partage pas ce script."}>
-                    <Action s={s} label="Copier le script" onPress={copyWidget} />
-                  </Row>
+                  {device === 'iphone' && (
+                    <Row s={s} title="Widgets iPhone" text={msg.widget ?? "Avec l'app gratuite Scriptable. Ne partage pas ce script."}>
+                      <Action s={s} label="Copier le script" onPress={copyWidget} />
+                      <Action s={s} label="Voir comment" onPress={() => openGuide('widgets')} />
+                    </Row>
+                  )}
                 </>
               )}
               {more && (

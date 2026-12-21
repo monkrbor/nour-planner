@@ -32,16 +32,16 @@ L'app te montre les heures des 5 prières et ce que tu as à faire dans la journ
 > [!NOTE]
 > Tu n'as rien à télécharger sur cette page GitHub. N'appuie pas sur le bouton vert « Code » : il sert seulement aux développeurs.
 
-**Choisis ton appareil :** [iPhone](#installer-sur-un-iphone) · [Android](#installer-sur-un-android) · [Ordinateur](#installer-sur-un-ordinateur)
+**Choisis ton appareil :** [iPhone et iPad](#installer-sur-un-iphone) · [Android](#installer-sur-un-android) · [Ordinateur](#installer-sur-un-ordinateur) · [Un problème ?](#un-problème-)
 
 ## Installer sur un iPhone
 
-L'app n'est pas dans l'App Store. Tout se fait dans **Safari**, l'app avec une boussole bleue.
+L'app n'est pas dans l'App Store. Tout se fait dans **Safari**, l'app avec une boussole bleue. C'est pareil sur un iPad.
 
 1. Ouvre **Safari** et va sur **[nour-planner.nour-planner.workers.dev](https://nour-planner.nour-planner.workers.dev)**.
 2. Touche **Partager** (un carré avec une flèche vers le haut). Tu ne le vois pas ? Touche d'abord les trois points **•••**, puis **Partager**.
-3. Fais glisser la liste vers le haut et touche **Sur l'écran d'accueil**.
-4. Touche **Ajouter**, en haut à droite.
+3. Fais glisser la liste vers le haut et touche **Sur l'écran d'accueil**. Tu ne la vois pas ? Descends tout en bas et touche **Modifier les actions**.
+4. Laisse l'interrupteur « app web » allumé, s'il y en a un. Touche **Ajouter**, en haut à droite.
 5. Ferme Safari. Touche la nouvelle icône **verte avec un croissant de lune**.
 
 | Étape 2 | Étape 3 | Étape 5 |
@@ -53,7 +53,7 @@ _Ce sont des dessins : ton écran peut être un peu différent._
 > [!IMPORTANT]
 > Ouvre toujours l'app avec son icône verte, pas dans Safari. Sinon, tu ne recevras pas les rappels.
 
-Il faut un iPhone avec iOS 16.4 ou plus.
+Il faut iOS 16.4 ou plus (Réglages → Général → Informations).
 
 ## Installer sur un Android
 
@@ -62,14 +62,23 @@ L'app n'est pas dans le Play Store. Tout se fait dans **Chrome**.
 1. Ouvre **Chrome** et va sur **[nour-planner.nour-planner.workers.dev](https://nour-planner.nour-planner.workers.dev)**.
 2. Si l'app te montre un bouton **Installer**, touche-le, puis touche encore **Installer**. Passe à l'étape 5.
 3. Pas de bouton ? Touche les trois points **⋮**, en haut à droite.
-4. Touche **Ajouter à l'écran d'accueil** (ou **Installer l'application**), puis **Installer**.
+4. Touche **Ajouter à l'écran d'accueil**, puis **Installer**.
 5. Ferme Chrome et touche la nouvelle icône **verte avec un croissant de lune**.
 
 <p align="center"><img src="public/aide/android-1.png" width="230" alt="Dessin : le menu trois points, puis Ajouter à l'écran d'accueil" /></p>
 
 ## Installer sur un ordinateur
 
-Ouvre **[l'app](https://nour-planner.nour-planner.workers.dev)** dans Chrome ou Edge et touche **Installer**. Tu peux aussi l'utiliser sans rien installer.
+Tu peux utiliser **[l'app](https://nour-planner.nour-planner.workers.dev)** sans rien installer. Pour avoir sa propre fenêtre :
+
+| Navigateur | Ce qu'il faut faire |
+|---|---|
+| Le plus simple | Clique sur le bouton **Installer** que l'app te montre |
+| Chrome | **⋮ → Caster, enregistrer et partager → Installer la page en tant qu'appli** |
+| Edge | **… → Autres outils → Applications → Installer ce site en tant qu'application** |
+| Safari sur Mac | **Fichier → Ajouter au Dock** (macOS 14 ou plus) |
+
+Sur un ordinateur, les rappels arrivent seulement si le navigateur est ouvert.
 
 ## La première fois
 
@@ -105,18 +114,53 @@ Exemple : du sport après le Maghreb.
 
 <p align="center"><img src="public/aide/evenement.png" width="280" alt="Le formulaire rempli" /></p>
 
+## Toutes les fonctions
+
+| Je veux… | Je fais… |
+|---|---|
+| Répéter tous les jours, ou certains jours | Dans le formulaire, touche **Répéter** |
+| Être prévenu avant | Touche **Rappel** : à l'heure, ou de 5 à 60 minutes avant |
+| Mettre une couleur | Touche **Couleur** |
+| Cocher quand c'est fait | Touche **Cocher quand c'est fait**, puis touche le rond ce jour-là |
+| Changer quelque chose | Touche-le, change-le, puis **Enregistrer** |
+| Supprimer | Touche-le, descends, puis **Supprimer** |
+| Ajouter le Ramadan et le vendredi | ⚙, puis **Ajouter** à la ligne « Ramadan et Jumu'a » |
+| Avoir le même agenda sur deux appareils | Premier appareil : ⚙ → Plus d'options → **Mon lien privé**. Deuxième : **Coller un lien** |
+| Montrer l'app à un ami | ⚙ → **Partager l'app** (ton agenda n'est pas partagé) |
+| Avoir les alertes sans internet (iPhone, Mac) | ⚙ → Plus d'options → **Calendrier** |
+| Mettre un widget (iPhone) | [Suis le tuto](https://nour-planner.nour-planner.workers.dev/aide?iphone#widgets) |
+| Tout effacer | ⚙ → Plus d'options → **Effacer mes données** |
+
 ## Un problème ?
+
+Essaie d'abord : vérifie internet, ferme complètement l'app, ouvre-la à nouveau.
+
+### Je ne reçois pas de rappel
+
+- **iPhone** : ouvre l'app avec l'icône verte. Va dans Réglages → Notifications → Nour Planner et allume tout. Éteins le mode Concentration.
+- **Android** : laisse ton doigt sur l'icône → Infos sur l'appli → Notifications, et allume tout. En retard ? Paramètres → Applications → Chrome → Batterie → **Sans restriction**.
+- **Ordinateur** : laisse le navigateur ouvert. Clique sur le petit dessin à gauche de l'adresse et autorise les notifications. Éteins « Ne pas déranger ». Dans **Brave**, ouvre Paramètres → Confidentialité et sécurité et allume la ligne qui parle des services Google et des messages « push ».
+
+Puis touche ⚙ → Rappels → **Tester**.
+
+### Les autres problèmes
 
 | Problème | Solution |
 |---|---|
-| Je ne reçois pas de rappel | Ouvre l'app avec l'icône verte. Touche ⚙, puis **Tester** à la ligne Rappels. Vérifie internet. |
-| Je ne vois pas « Sur l'écran d'accueil » | Tu as peut-être ouvert le lien depuis Instagram ou WhatsApp. Écris l'adresse dans Safari. |
-| Les heures ne sont pas bonnes | Touche ⚙, puis **Modifier** à la ligne Horaires de prière. Vérifie ta ville. |
+| Je ne peux pas installer | Tu as peut-être ouvert le lien depuis Instagram ou WhatsApp. Écris l'adresse dans Safari (iPhone) ou Chrome (Android). Pas de navigation privée. |
+| L'écran est blanc | Attends 10 secondes, puis ferme et rouvre l'app. Ne la supprime pas. |
+| Mon agenda est vide | Touche **Revenir à aujourd'hui**. Sur iPhone, l'icône verte et Safari ont chacun leur agenda. |
+| Les heures ne sont pas bonnes | ⚙ → Horaires de prière → **Modifier**. Vérifie ta ville. |
+| Ma ville n'est pas trouvée | Écris le nom complet, sans code postal, ou la grande ville la plus proche. |
 | Ce que j'ai supprimé revient | Touche-le, descends, puis **Supprimer toute la série**. |
+| Mes deux appareils sont différents | Ouvre l'app sur le premier, attends 5 secondes, puis rouvre-la sur le deuxième. |
 
 Les heures sont calculées pour ta ville. Elles peuvent différer de quelques minutes de celles de ta mosquée.
 
-**Widgets iPhone, plusieurs appareils, Ramadan, alertes sans internet :** tout est dans le [guide complet](https://nour-planner.nour-planner.workers.dev/aide#plus).
+**Tous les tutos et tous les messages d'erreur expliqués :** [iPhone](https://nour-planner.nour-planner.workers.dev/aide?iphone#probleme) · [Android](https://nour-planner.nour-planner.workers.dev/aide?android#probleme) · [Ordinateur](https://nour-planner.nour-planner.workers.dev/aide?ordinateur#probleme)
+
+> [!WARNING]
+> Avant de supprimer l'app ou de changer d'appareil, garde ton lien privé (⚙ → Plus d'options → **Mon lien privé**). Sans lui, tu ne retrouveras pas ton agenda. Ne le donne à personne.
 
 ## Pour les parents
 

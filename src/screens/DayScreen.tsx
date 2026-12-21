@@ -102,6 +102,13 @@ export default function DayScreen() {
   const today = toISODate(new Date());
   const isToday = date === today;
 
+  // App laissée ouverte pendant la nuit : on passe au nouveau jour, sauf si un autre jour est affiché.
+  const lastToday = useRef(today);
+  useEffect(() => {
+    if (date === lastToday.current && !form) setDate(today);
+    lastToday.current = today;
+  }, [today]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Horaires de la mosquée pour le jour affiché.
   const prayers = useMemo(() => (mosque ? computeTimes(mosque, date) : null), [mosque, date]);
 
@@ -130,7 +137,7 @@ export default function DayScreen() {
     setNextReminder(list[0] ?? null);
     // Web : le serveur garde aussi les occurrences pour le calendrier abonné de l'iPhone (alertes sans internet).
     scheduleReminders(list, web ? upcomingOccurrences(events, new Date(), 30, (d) => computeTimes(mosque, d)) : undefined).then(setScheduled);
-  }, [events, mosque]);
+  }, [events, mosque, today]);
 
   // Ligne « maintenant » rafraîchie chaque minute.
   useEffect(() => {
@@ -186,7 +193,7 @@ export default function DayScreen() {
         install && { id: 'application', text: "Installe l'app sur cet appareil. C'est gratuit.", label: 'Installer', act: install },
         scheduled === 'ask' && { id: 'rappels', text: 'Reçois tes rappels sur cet appareil.', label: 'Activer', act: () => enableNotifications().then(setScheduled) },
         scheduled === 'install' && needsInstall() && {
-          id: 'installer', text: "Installe l'app pour recevoir tes rappels.", label: 'Voir comment', act: () => openGuide('iphone'),
+          id: 'installer', text: "Installe l'app pour recevoir tes rappels.", label: 'Voir comment', act: () => openGuide('installer'),
         },
         events?.length === 0 && { id: 'premier', text: 'Touche une heure ou une prière pour ajouter ton premier événement.', label: null, act: null },
       ].find((x) => x && hiddenTips && !hiddenTips.includes(x.id));
@@ -272,7 +279,7 @@ export default function DayScreen() {
                 key={x.id}
                 onPress={() => go(date, x.id)}
                 accessibilityRole="tab"
-                accessibilityState={{ selected: on }}
+                aria-selected={on}
                 style={s.tab}
               >
                 <Text style={[s.tabText, on && s.tabTextOn]}>{x.label}</Text>

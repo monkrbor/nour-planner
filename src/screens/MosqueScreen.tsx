@@ -22,7 +22,7 @@ type Props = {
 async function place(lat: number, lng: number, typed?: string): Promise<MosqueSettings> {
   if (Platform.OS === 'web') {
     // expo-location ne sait pas trouver le nom d'un lieu dans un navigateur : service gratuit sans clé.
-    const r = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=fr`)
+    const r = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=fr`, { signal: AbortSignal.timeout(15_000) })
       .then((x) => x.json())
       .catch(() => null);
     const name = [r?.city || r?.locality || typed, r?.countryName].filter(Boolean).join(', ') || 'Ma position';
@@ -79,10 +79,10 @@ export default function MosqueScreen({ value, date, onSave, onClose }: Props) {
       if (Platform.OS === 'web') {
         // Recherche de ville gratuite et sans clé (Open-Meteo) : expo-location ne la fait pas dans un navigateur.
         const q = encodeURIComponent(typed.split(',')[0].trim());
-        const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=5&language=fr&name=${q}`)
+        const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=5&language=fr&name=${q}`, { signal: AbortSignal.timeout(15_000) })
           .then((x) => x.json())
           .catch(() => {
-            throw new Error('Recherche impossible. Vérifie ta connexion.');
+            throw new Error('Recherche impossible. Vérifie ta connexion, puis touche « Chercher » encore une fois.');
           });
         type City = { name: string; country?: string; country_code?: string; admin1?: string; admin2?: string; latitude: number; longitude: number };
         const cities = ((r?.results ?? []) as City[]).map((c) => ({
@@ -104,9 +104,9 @@ export default function MosqueScreen({ value, date, onSave, onClose }: Props) {
   const fromGps = () =>
     run('Recherche de ta position…', async () => {
       const { granted } = await Location.requestForegroundPermissionsAsync();
-      if (!granted) throw new Error('Position refusée. Autorise-la dans les Réglages, ou saisis ta ville.');
+      if (!granted) throw new Error('Position refusée. Ce n\'est pas grave : écris ta ville juste au-dessus.');
       const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }).catch(() => {
-        throw new Error('Position introuvable. Réessaie avec le Wi-Fi activé, ou saisis ta ville.');
+        throw new Error('Position introuvable. Écris plutôt ta ville juste au-dessus.');
       });
       return place(coords.latitude, coords.longitude);
     });
@@ -142,7 +142,7 @@ export default function MosqueScreen({ value, date, onSave, onClose }: Props) {
                 </View>
               ))}
               <Text style={[s.hint, { marginTop: 20 }]}>Tu ne vois pas « Sur l'écran d'accueil » ? Ouvre ce lien dans Safari.</Text>
-              <Button text="Voir le guide en images" onPress={() => openGuide('iphone')} disabled={false} primary s={s} />
+              <Button text="Voir le guide en images" onPress={() => openGuide('installer')} disabled={false} primary s={s} />
               <Button text="Continuer sans installer" onPress={() => setInstall(false)} disabled={false} s={s} />
             </>
           ) : (
@@ -265,7 +265,7 @@ function Button({ text, onPress, disabled, primary, s }: { primary?: boolean; te
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
-      accessibilityState={{ disabled }}
+      aria-disabled={disabled}
       style={({ pressed }) => [primary ? s.primary : s.secondary, (pressed || disabled) && { opacity: 0.6 }]}
     >
       <Text style={primary ? s.primaryText : s.secondaryText}>{text}</Text>

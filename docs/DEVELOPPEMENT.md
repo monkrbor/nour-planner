@@ -47,7 +47,7 @@ npx wrangler d1 migrations apply nour-planner --local
 npx wrangler dev
 ```
 
-L'app s'ouvre sur l'adresse affichée par la dernière commande. Pour essayer les notifications, il faut aussi une clé privée dans un fichier `.dev.vars` (voir ci-dessous).
+L'app s'ouvre sur l'adresse affichée par la dernière commande. Pour tester toutes les fonctions dans un vrai navigateur (Edge ou Chrome), avec deux appareils liés et de vraies notifications, ajoute `--test-scheduled` à cette commande, puis lance `npm run essai` dans un autre terminal (environ 80 secondes). Pour essayer les notifications, il faut aussi une clé privée dans un fichier `.dev.vars` (voir ci-dessous).
 
 ## Héberger sa propre version
 

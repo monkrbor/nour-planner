@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Guide de Nour Planner</title>
-    <meta name="description" content="Installer et utiliser Nour Planner, expliqué en images, étape par étape." />
+    <meta name="description" content="Installer, utiliser et dépanner Nour Planner sur iPhone, Android et ordinateur, en images." />
     <link rel="icon" href="/icon-192.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.json" />
@@ -14,19 +14,28 @@
       :root { color-scheme: light dark; --bg: #fbf7ee; --card: #fff; --text: #1e2a24; --muted: #55605a; --line: #e6dfcf; --green: #1f5b45; --on: #fff; --gold: #b8955a; }
       @media (prefers-color-scheme: dark) { :root { --bg: #14181a; --card: #1e2427; --text: #ece8df; --muted: #a9b0ac; --line: #2e3639; --green: #6fbf9b; --on: #0f1a15; --gold: #c7a86f; } }
       * { box-sizing: border-box; }
-      html { scroll-padding-top: 76px; -webkit-text-size-adjust: 100%; }
-      body { margin: 0; background: var(--bg); color: var(--text); font: 18px/1.55 system-ui, sans-serif; }
+      html { scroll-padding-top: 132px; -webkit-text-size-adjust: 100%; }
+      body { margin: 0; background: var(--bg); color: var(--text); font: 18px/1.55 system-ui, sans-serif; overflow-wrap: break-word; }
       header { position: sticky; top: 0; z-index: 1; background: var(--bg); border-bottom: 1px solid var(--gold); padding: calc(8px + env(safe-area-inset-top)) 16px 8px; }
-      main { max-width: 640px; margin: 0 auto; padding: 16px 16px 80px; }
+      .bar, main { max-width: 640px; margin: 0 auto; }
+      .bar { display: flex; flex-direction: column; gap: 8px; }
+      main { padding: 16px 16px 80px; }
       h1 { font-size: 32px; line-height: 1.2; margin: 20px 0 8px; }
       h2 { font-size: 26px; line-height: 1.25; margin: 56px 0 8px; }
-      h3 { font-size: 20px; margin: 28px 0 4px; }
+      h3 { font-size: 20px; line-height: 1.3; margin: 28px 0 4px; }
       p { margin: 8px 0; }
       a { color: var(--green); }
-      .btn { display: inline-flex; align-items: center; min-height: 48px; padding: 0 20px; border-radius: 12px; background: var(--green); color: var(--on); font-weight: 700; text-decoration: none; }
+      .btn { display: inline-flex; align-items: center; align-self: flex-start; min-height: 44px; padding: 0 18px; border-radius: 12px; background: var(--green); color: var(--on); font-weight: 700; text-decoration: none; }
+      fieldset { display: flex; gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
+      legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      fieldset label { flex: 1; position: relative; }
+      fieldset input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+      fieldset span { display: grid; place-items: center; min-height: 44px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); font-weight: 700; font-size: 16px; }
+      fieldset input:checked + span { background: var(--green); border-color: var(--green); color: var(--on); }
+      fieldset input:focus-visible + span { outline: 3px solid var(--gold); outline-offset: 2px; }
       nav a { display: flex; align-items: center; min-height: 52px; padding: 8px 16px; margin-top: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); font-weight: 700; text-decoration: none; }
       ol { list-style: none; counter-reset: n; margin: 12px 0; padding: 0; }
-      ol > li { counter-increment: n; position: relative; padding: 4px 0 20px 52px; }
+      ol > li { counter-increment: n; position: relative; padding: 4px 0 18px 52px; }
       ol > li::before { content: counter(n); position: absolute; left: 0; top: 0; width: 36px; height: 36px; border-radius: 50%; background: var(--green); color: var(--on); font-weight: 700; display: grid; place-items: center; }
       ul { padding-left: 22px; }
       li { margin: 4px 0; }
@@ -36,62 +45,104 @@
       .small { color: var(--muted); font-size: 16px; }
       table { border-collapse: collapse; width: 100%; }
       td { border-top: 1px solid var(--line); padding: 10px 8px 10px 0; vertical-align: top; }
-      summary { min-height: 52px; padding: 12px 0; font-weight: 700; cursor: pointer; }
       details { border-top: 1px solid var(--line); }
-      details p, details ul { margin-top: 0; padding-bottom: 12px; }
+      details:last-of-type { border-bottom: 1px solid var(--line); }
+      summary { min-height: 52px; padding: 12px 0; font-weight: 700; cursor: pointer; }
+      details > :last-child { margin-bottom: 20px; }
+      /* Un seul appareil affiché à la fois. Sans JavaScript, tout reste visible. */
+      [data-vu='iphone'] :is(.android, .ordinateur):not(.iphone),
+      [data-vu='android'] :is(.iphone, .ordinateur):not(.android),
+      [data-vu='ordinateur'] :is(.iphone, .android):not(.ordinateur) { display: none; }
     </style>
   </head>
   <body>
-    <header><a class="btn" href="/">‹ Ouvrir l'app</a></header>
+    <header>
+      <div class="bar">
+        <a class="btn" href="/">‹ Ouvrir l'app</a>
+        <fieldset>
+          <legend>Quel est ton appareil ?</legend>
+          <label><input type="radio" name="vu" value="iphone" /><span>iPhone</span></label>
+          <label><input type="radio" name="vu" value="android" /><span>Android</span></label>
+          <label><input type="radio" name="vu" value="ordinateur" /><span>Ordinateur</span></label>
+        </fieldset>
+      </div>
+    </header>
     <main>
       <h1>Comment utiliser Nour Planner</h1>
-      <p>Nour Planner est un agenda. Il te montre les heures des 5 prières et ce que tu as à faire dans la journée. C'est gratuit. Il n'y a rien à acheter et pas de pub.</p>
-      <p>Suis les numéros dans l'ordre. Fais une étape, puis passe à la suivante.</p>
+      <p>Nour Planner est un agenda. Il te montre les heures des 5 prières et ce que tu as à faire dans la journée. C'est gratuit et il n'y a pas de pub.</p>
+      <p><b>Vérifie d'abord ton appareil</b> en haut de la page : iPhone, Android ou Ordinateur. Le guide change selon ton choix. Pour un iPad, choisis iPhone.</p>
 
       <nav aria-label="Sommaire">
-        <a href="#iphone">Installer sur un iPhone</a>
-        <a href="#android">Installer sur un Android</a>
-        <a href="#ordinateur">Installer sur un ordinateur</a>
-        <a href="#debut">La première fois</a>
-        <a href="#ecran">À quoi sert chaque bouton</a>
-        <a href="#evenement">Ajouter quelque chose à faire</a>
-        <a href="#rappels">Recevoir les rappels</a>
-        <a href="#modifier">Changer ou supprimer</a>
-        <a href="#plus">Pour aller plus loin</a>
-        <a href="#probleme">Ça ne marche pas ?</a>
-        <a href="#parents">Vie privée (pour les parents)</a>
+        <a href="#installer">1. Installer l'app</a>
+        <a href="#debut">2. La première fois</a>
+        <a href="#ecran">3. À quoi sert chaque bouton</a>
+        <a href="#evenement">4. Ajouter quelque chose à faire</a>
+        <a href="#repeter">5. Répéter, colorer, cocher</a>
+        <a href="#modifier">6. Changer ou supprimer</a>
+        <a href="#rappels">7. Recevoir les rappels</a>
+        <a href="#plus">8. Ramadan, autres appareils, calendrier, widgets</a>
+        <a href="#probleme">9. Ça ne marche pas ?</a>
+        <a href="#messages">10. Ce que veulent dire les messages</a>
+        <a href="#entretien">11. Mettre à jour ou enlever l'app</a>
+        <a href="#parents">12. Vie privée (pour les parents)</a>
       </nav>
 
-      <h2 id="iphone">Installer sur un iPhone</h2>
-      <p>N'ouvre pas l'App Store : l'app n'y est pas. Tout se fait dans <b>Safari</b>, l'app avec une boussole bleue.</p>
-      <ol>
-        <li>Ouvre <b>Safari</b>. Va sur cette adresse :<br /><a href="/">nour-planner.nour-planner.workers.dev</a></li>
-        <li>Touche le bouton <b>Partager</b> : un carré avec une flèche vers le haut.<br />Tu ne le vois pas ? Touche d'abord les trois points <b>•••</b> en bas, puis <b>Partager</b>.
-          <img src="/aide/iphone-1.png" width="300" height="480" loading="lazy" alt="Dessin : les trois points en bas de Safari, puis Partager" /></li>
-        <li>Une liste s'ouvre. Fais-la glisser vers le haut. Touche <b>Sur l'écran d'accueil</b>.<br />Tu ne la vois pas ? Descends encore, ou touche « En voir plus ».
-          <img src="/aide/iphone-2.png" width="300" height="480" loading="lazy" alt="Dessin : la ligne Sur l'écran d'accueil dans la liste" /></li>
-        <li>Touche <b>Ajouter</b>, en haut à droite. Si tu vois un interrupteur qui parle d'« app web », laisse-le allumé.</li>
-        <li>Ferme Safari. Cherche la nouvelle icône : <b>verte, avec un croissant de lune</b>. Touche-la.
-          <img src="/aide/iphone-3.png" width="300" height="480" loading="lazy" alt="Dessin : l'icône verte de Nour Planner sur l'écran d'accueil" /></li>
-      </ol>
-      <p class="note"><b>Très important.</b> Ouvre toujours l'app avec son icône verte, pas dans Safari. Sinon, tu ne recevras pas les rappels.</p>
-      <p class="small">Il faut un iPhone avec iOS 16.4 ou plus. Pour vérifier : Réglages → Général → Informations → Version d'iOS.</p>
+      <h2 id="installer">1. Installer l'app</h2>
 
-      <h2 id="android">Installer sur un Android</h2>
-      <p>C'est pour les téléphones Samsung, Xiaomi, Google… N'ouvre pas le Play Store : l'app n'y est pas.</p>
-      <ol>
-        <li>Ouvre <b>Chrome</b>. Va sur cette adresse :<br /><a href="/">nour-planner.nour-planner.workers.dev</a></li>
-        <li>Si l'app te montre un bouton <b>Installer</b>, touche-le, puis touche encore <b>Installer</b>. C'est fini : passe à l'étape 5.</li>
-        <li>Pas de bouton ? Touche les trois points <b>⋮</b>, en haut à droite.</li>
-        <li>Touche <b>Ajouter à l'écran d'accueil</b> (ou <b>Installer l'application</b>), puis <b>Installer</b>.
-          <img src="/aide/android-1.png" width="300" height="480" loading="lazy" alt="Dessin : le menu trois points de Chrome et la ligne Ajouter à l'écran d'accueil" /></li>
-        <li>Ferme Chrome. Cherche la nouvelle icône : <b>verte, avec un croissant de lune</b>. Touche-la.</li>
-      </ol>
+      <div class="iphone">
+        <h3>Sur un iPhone ou un iPad</h3>
+        <p>N'ouvre pas l'App Store : l'app n'y est pas. Tout se fait dans <b>Safari</b>, l'app avec une boussole bleue.</p>
+        <ol>
+          <li>Ouvre <b>Safari</b>. Va sur cette adresse :<br /><a href="/">nour-planner.nour-planner.workers.dev</a></li>
+          <li>Touche le bouton <b>Partager</b> : un carré avec une flèche vers le haut.<br />Tu ne le vois pas ? Touche d'abord les trois points <b>•••</b>, puis <b>Partager</b>.
+            <img src="/aide/iphone-1.png" width="300" height="480" loading="lazy" alt="Dessin : les trois points en bas de Safari, puis Partager" /></li>
+          <li>Une liste s'ouvre. Fais-la glisser vers le haut. Touche <b>Sur l'écran d'accueil</b>.<br />Tu ne la vois pas ? Descends tout en bas, touche <b>Modifier les actions</b> et ajoute-la.
+            <img src="/aide/iphone-2.png" width="300" height="480" loading="lazy" alt="Dessin : la ligne Sur l'écran d'accueil dans la liste" /></li>
+          <li>Tu vois un interrupteur qui parle d'« app web » ? Laisse-le <b>allumé</b>. Touche <b>Ajouter</b>, en haut à droite.</li>
+          <li>Ferme Safari. Cherche la nouvelle icône : <b>verte, avec un croissant de lune</b>. Touche-la.
+            <img src="/aide/iphone-3.png" width="300" height="480" loading="lazy" alt="Dessin : l'icône verte de Nour Planner sur l'écran d'accueil" /></li>
+        </ol>
+        <p class="note"><b>Très important.</b> Ouvre toujours l'app avec son icône verte, pas dans Safari. Sinon, tu ne recevras pas les rappels.</p>
+        <p class="small">Il faut iOS 16.4 ou plus. Pour vérifier : Réglages → Général → Informations → Version d'iOS.</p>
+      </div>
 
-      <h2 id="ordinateur">Installer sur un ordinateur</h2>
-      <p>Ouvre <a href="/">nour-planner.nour-planner.workers.dev</a> dans Chrome ou Edge, puis touche <b>Installer</b>. Tu peux aussi l'utiliser sans rien installer.</p>
+      <div class="android">
+        <h3>Sur un téléphone ou une tablette Android</h3>
+        <p>C'est pour Samsung, Xiaomi, Google, Oppo… N'ouvre pas le Play Store : l'app n'y est pas. Tout se fait dans <b>Chrome</b>.</p>
+        <ol>
+          <li>Ouvre <b>Chrome</b>. Va sur cette adresse :<br /><a href="/">nour-planner.nour-planner.workers.dev</a></li>
+          <li>L'app te montre un bouton <b>Installer</b> ? Touche-le, puis touche encore <b>Installer</b>. Va à l'étape 5.</li>
+          <li>Pas de bouton ? Touche les trois points <b>⋮</b>, en haut à droite.</li>
+          <li>Touche <b>Ajouter à l'écran d'accueil</b>, puis <b>Installer</b>. Le nom peut changer un peu : « Installer l'application » ou « Installer et créer un raccourci ».
+            <img src="/aide/android-1.png" width="300" height="480" loading="lazy" alt="Dessin : le menu trois points de Chrome et la ligne Ajouter à l'écran d'accueil" /></li>
+          <li>Ferme Chrome. Cherche la nouvelle icône : <b>verte, avec un croissant de lune</b>. Touche-la. Si elle n'est pas sur l'écran d'accueil, cherche-la dans la liste de toutes tes apps.</li>
+        </ol>
+      </div>
 
-      <h2 id="debut">La première fois</h2>
+      <div class="ordinateur">
+        <h3>Sur un ordinateur</h3>
+        <p>Tu peux utiliser l'app sans rien installer : ouvre <a href="/">nour-planner.nour-planner.workers.dev</a>. L'installer lui donne sa propre fenêtre et son icône.</p>
+        <h3>Windows : Chrome, Edge ou Brave</h3>
+        <ol>
+          <li>Ouvre l'adresse dans ton navigateur.</li>
+          <li>Clique sur le bouton <b>Installer</b> que l'app te montre, puis confirme.</li>
+          <li>Pas de bouton ? Ouvre le menu du navigateur, en haut à droite :
+            <ul>
+              <li>Chrome : <b>⋮ → Caster, enregistrer et partager → Installer la page en tant qu'appli</b>.</li>
+              <li>Edge : <b>… → Autres outils → Applications → Installer ce site en tant qu'application</b>.</li>
+            </ul></li>
+          <li>L'app est maintenant dans le menu Démarrer de Windows, sous le nom « Nour Planner ».</li>
+        </ol>
+        <h3>Mac : Safari</h3>
+        <ol>
+          <li>Ouvre l'adresse dans Safari.</li>
+          <li>Dans le menu tout en haut : <b>Fichier → Ajouter au Dock</b>, puis <b>Ajouter</b>. Il faut macOS 14 ou plus.</li>
+          <li>Ouvre l'app avec son icône dans le Dock.</li>
+        </ol>
+        <p class="small">Firefox : l'app marche dans un onglet, mais elle ne s'installe pas toujours.</p>
+      </div>
+
+      <h2 id="debut">2. La première fois</h2>
       <p>L'app a besoin de savoir où tu es, pour te donner les bonnes heures de prière.</p>
       <ol>
         <li>Écris le nom de ta ville, puis touche <b>Chercher</b>. Tu peux aussi toucher <b>Utiliser ma position</b>, puis <b>Autoriser</b>.
@@ -101,23 +152,23 @@
         <li>Les 5 heures s'affichent. Touche <b>Utiliser ces horaires</b>.</li>
         <li>L'app te propose les rappels. Touche <b>Activer</b>, puis <b>Autoriser</b>.</li>
       </ol>
-      <p>C'est prêt !</p>
+      <p><b>Tu déménages ou tu voyages ?</b> Touche <b>⚙</b>, puis <b>Modifier</b> à la ligne « Horaires de prière ».</p>
 
-      <h2 id="ecran">À quoi sert chaque bouton</h2>
+      <h2 id="ecran">3. À quoi sert chaque bouton</h2>
       <img src="/aide/boutons.png" width="390" height="800" loading="lazy" alt="L'écran du jour avec des numéros sur chaque bouton, expliqués juste en dessous" />
       <ol>
-        <li><b>Jour, Semaine, Mois, Année</b> : change ce que tu vois.</li>
-        <li><b>Paramètres</b> : la ville, les rappels, l'aide.</li>
-        <li><b>Les flèches</b> : le jour d'avant et le jour d'après. Tu peux aussi glisser ton doigt sur l'écran.</li>
+        <li><b>Jour, Semaine, Mois, Année</b> : change ce que tu vois. Dans Semaine et Mois, touche un jour pour l'ouvrir. Dans Année, touche un mois.</li>
+        <li><b>⚙ Paramètres</b> : la ville, les rappels, l'aide. Un point rouge veut dire que les rappels ne sont pas activés.</li>
+        <li><b>Les flèches</b> : avant et après. Sur un téléphone, tu peux aussi glisser ton doigt vers la gauche ou la droite. Tu es perdu ? Touche <b>Revenir à aujourd'hui</b>.</li>
         <li><b>La prochaine prière</b>, et dans combien de temps.</li>
         <li><b>Une prière</b>, avec son heure.</li>
-        <li><b>Un rond</b> : touche-le quand c'est fait. Un ✓ apparaît. Tu t'es trompé ? Touche-le encore.</li>
+        <li><b>Un rond</b> : touche-le quand c'est fait. Un ✓ apparaît. Tu t'es trompé ? Touche-le encore. Le rond n'apparaît pas pour les jours à venir.</li>
         <li><b>Quelque chose à faire</b>. Touche-le pour le changer.</li>
         <li><b>Le gros +</b> : ajoute quelque chose à faire.</li>
       </ol>
       <p>La <b>ligne rouge</b> montre l'heure qu'il est maintenant.</p>
 
-      <h2 id="evenement">Ajouter quelque chose à faire</h2>
+      <h2 id="evenement">4. Ajouter quelque chose à faire</h2>
       <p>Exemple : <b>faire du sport après le Maghreb</b>.</p>
       <ol>
         <li>Touche le gros <b>+</b>, en bas à droite.</li>
@@ -125,126 +176,329 @@
         <li>Dans <b>Jour</b>, choisis le jour. Si c'est le jour affiché, ne touche à rien.</li>
         <li>Dans <b>Quand</b>, touche <b>Après prière</b>, puis <b>Maghreb</b>.
           <img src="/aide/evenement.png" width="390" height="800" loading="lazy" alt="Le formulaire rempli pour du sport après le Maghreb" /></li>
-        <li>Touche <b>Enregistrer</b>, en haut à droite.</li>
+        <li>Touche <b>Enregistrer</b>, en haut à droite. L'app te montre « Sport » dans ta journée.</li>
       </ol>
-      <p>Bravo ! « Sport » est dans ton agenda. L'heure du Maghreb change dans l'année ? « Sport » change avec elle, tout seul.</p>
-      <h3>Tu veux une heure précise ?</h3>
-      <p>Pour un rendez-vous à 15 h, touche <b>Heure fixe</b>, puis choisis 15:00.</p>
-      <h3>Les autres réglages</h3>
-      <p>Tu peux les laisser comme ils sont. Touche une ligne pour la changer.</p>
+      <p>L'heure du Maghreb change dans l'année ? « Sport » change avec elle, tout seul.</p>
       <table>
-        <tr><td><b>Durée</b></td><td>Combien de temps ça dure.</td></tr>
-        <tr><td><b>Répéter</b></td><td>Une seule fois, tous les jours, ou seulement certains jours, comme tous les mercredis.</td></tr>
-        <tr><td><b>Rappel</b></td><td>Quand le téléphone te prévient. Tu peux en choisir plusieurs.</td></tr>
-        <tr><td><b>Couleur</b></td><td>Pour le reconnaître vite.</td></tr>
-        <tr><td><b>Cocher quand c'est fait</b></td><td>Ajoute un rond à cocher.</td></tr>
+        <tr><td><b>Après prière</b></td><td>Commence quand la prière est finie. Tu peux ajouter 10, 15 ou 30 minutes.</td></tr>
+        <tr><td><b>Avant prière</b></td><td>Se termine avant que la prière commence.</td></tr>
+        <tr><td><b>Heure fixe</b></td><td>Pour une heure précise, comme un rendez-vous à 15:00.</td></tr>
       </table>
-      <p class="note"><b>Encore plus rapide.</b> Touche un endroit vide à côté d'une heure : l'heure est déjà choisie. Touche une prière : « après cette prière » est déjà choisi.</p>
+      <p class="note"><b>Plus rapide.</b> Touche un endroit vide à côté d'une heure : l'heure est déjà choisie. Touche une prière : « après cette prière » est déjà choisi.</p>
 
-      <h2 id="rappels">Recevoir les rappels</h2>
+      <h2 id="repeter">5. Répéter, colorer, cocher</h2>
+      <p>Dans le formulaire, touche une ligne pour voir les choix. Touche-la encore pour la refermer. Tu peux aussi tout laisser comme c'est.</p>
+      <table>
+        <tr><td><b>Durée</b></td><td>De 15 minutes à 2 heures.</td></tr>
+        <tr><td><b>Répéter</b></td><td>
+          <b>Jamais</b> : une seule fois.<br />
+          <b>Tous les jours</b> : par exemple, lire le Coran.<br />
+          <b>Certains jours</b> : touche les jours, par exemple Lun et Mer.<br />
+          <b>Tous les mois</b> : le même numéro de jour chaque mois.<br />
+          <b>Dates précises</b> : coche les dates dans les 4 semaines qui viennent.</td></tr>
+        <tr><td><b>Rappel</b></td><td>Quand l'app te prévient : à l'heure, 5, 10, 15, 30 ou 60 minutes avant. Tu peux en choisir plusieurs. Pour n'en avoir aucun, décoche tout.</td></tr>
+        <tr><td><b>Couleur</b></td><td>Pour le reconnaître vite.</td></tr>
+        <tr><td><b>Cocher quand c'est fait</b></td><td>Touche pour afficher « ✓ Oui ». Un rond apparaît alors sur l'événement, à cocher quand tu l'as fait.</td></tr>
+      </table>
+
+      <h2 id="modifier">6. Changer ou supprimer</h2>
       <ol>
+        <li>Touche ce que tu veux changer. Touche le titre, pas le rond.</li>
+        <li>Change le titre, le jour ou l'heure, puis touche <b>Enregistrer</b>.</li>
+        <li>Pour le supprimer, descends tout en bas et touche <b>Supprimer</b>.</li>
+      </ol>
+      <p><b>Il se répète ?</b> Choisis en haut :</p>
+      <ul>
+        <li><b>Ce jour seulement</b> : les autres jours ne changent pas.</li>
+        <li><b>Toute la série</b> : tous les jours changent.</li>
+      </ul>
+      <p>En bas, il y a aussi deux boutons : <b>Supprimer ce jour seulement</b> et <b>Supprimer toute la série</b>. Un événement supprimé ne peut pas être récupéré.</p>
+
+      <h2 id="rappels">7. Recevoir les rappels</h2>
+      <ol>
+        <li class="iphone">Ouvre l'app avec son <b>icône verte</b>, pas dans Safari.</li>
         <li>Touche <b>⚙</b>, en haut à droite.</li>
         <li>À la ligne <b>Rappels</b>, touche <b>Activer</b>, puis <b>Autoriser</b>.</li>
         <li>Touche <b>Tester</b>. Un message doit arriver en quelques secondes.
           <img src="/aide/parametres.png" width="390" height="800" loading="lazy" alt="L'écran des paramètres avec la ligne Rappels" /></li>
       </ol>
+      <p>Tu as reçu le message ? Tout marche. Sinon, va à <a href="#bloquees">Je ne reçois pas de rappel</a>.</p>
       <ul>
+        <li>L'app rappelle ce que <b>tu as ajouté</b>, pas les prières toutes seules. Pour un rappel à chaque prière : touche la prière, écris « Prier », et choisis <b>Répéter → Tous les jours</b>. Le rappel « à l'heure » sonne environ 20 minutes après le début de la prière. Pour être prévenu <b>avant</b>, choisis <b>Avant prière</b>.</li>
         <li>Les rappels ont besoin d'internet.</li>
         <li>Ouvre l'app au moins une fois par mois. Elle prépare les rappels des 30 jours suivants.</li>
-        <li>L'app te rappelle ce que <b>tu as ajouté</b>. Pour un rappel à chaque prière, touche la prière, écris un titre comme « Prier » et choisis <b>Répéter → Tous les jours</b>.</li>
-        <li>Si le téléphone est en silencieux, il ne sonne pas.</li>
+        <li class="iphone android">En mode silencieux, le téléphone ne sonne pas. Le message s'affiche quand même.</li>
+        <li class="ordinateur">Sur un ordinateur, le navigateur doit être ouvert, même en arrière-plan. Ordinateur éteint : pas de rappel. Pour ne rien rater, installe aussi l'app sur ton téléphone.</li>
       </ul>
 
-      <h2 id="modifier">Changer ou supprimer</h2>
-      <ol>
-        <li>Touche ce que tu veux changer, dans la journée.</li>
-        <li>Change le titre, le jour ou l'heure, puis touche <b>Enregistrer</b>.</li>
-        <li>Pour le supprimer, descends tout en bas et touche <b>Supprimer</b>.</li>
-      </ol>
-      <p>Il revient plusieurs jours ? L'app te demande si tu veux changer <b>ce jour seulement</b> ou <b>toute la série</b> (tous les jours).</p>
-
-      <h2 id="plus">Pour aller plus loin</h2>
-
-      <h3>Mettre le même agenda sur un autre appareil</h3>
-      <ol>
-        <li>Sur le premier appareil : <b>⚙ → Plus d'options → Mon lien privé</b>. Envoie-toi ce lien.</li>
-        <li>Sur le deuxième appareil, installe l'app, puis copie le lien.</li>
-        <li>Dans l'app du deuxième appareil : <b>⚙ → Plus d'options → Coller un lien</b>.</li>
-      </ol>
-      <p class="note"><b>Garde ce lien secret.</b> Celui qui l'a peut lire et changer tout ton agenda. Pour montrer l'app à un ami, utilise plutôt <b>⚙ → Partager l'app</b>.</p>
+      <h2 id="plus">8. Pour aller plus loin</h2>
 
       <h3>Ramadan et prière du vendredi</h3>
-      <p>Touche <b>⚙</b>, puis <b>Ajouter</b> à la ligne « Ramadan et Jumu'a ». Le suhour, l'iftar et la prière du vendredi s'ajoutent tout seuls, avec leurs rappels.</p>
+      <p>Touche <b>⚙</b>, puis <b>Ajouter</b> à la ligne « Ramadan et Jumu'a ». Le suhour, l'iftar et la prière du vendredi s'ajoutent, avec leurs rappels. Les dates du Ramadan sont calculées : elles peuvent changer d'un jour selon l'annonce de ton pays.</p>
 
-      <h3>Avoir les alertes sans internet (iPhone)</h3>
-      <p>Touche <b>⚙ → Plus d'options</b>, puis <b>Ajouter</b> à la ligne « Calendrier de l'iPhone », puis <b>S'abonner</b>. Ton iPhone garde alors tes événements et leurs alertes.</p>
-
-      <h3>Mettre un widget (iPhone)</h3>
-      <p>Un widget est un petit cadre sur l'écran d'accueil. Il montre ta prochaine prière sans ouvrir l'app. C'est l'étape la plus difficile : demande de l'aide à un grand si besoin.</p>
-      <img class="wide" src="/aide/widgets.png" width="724" height="547" loading="lazy" alt="Aperçu dessiné des widgets : priere, journee, suivi, ramadan et écran verrouillé" />
-      <p class="small">Image d'exemple : sur ton iPhone, cela peut être un peu différent.</p>
+      <h3 id="appareils">Le même agenda sur plusieurs appareils</h3>
+      <p>Ça marche entre iPhone, Android et ordinateur.</p>
       <ol>
-        <li>Dans l'App Store, installe <b>Scriptable</b>. C'est gratuit.</li>
-        <li>Dans Nour Planner : <b>⚙ → Plus d'options → Copier le script</b>.</li>
-        <li>Ouvre Scriptable. Touche <b>+</b>, en haut à droite. Laisse ton doigt sur la page vide, puis touche <b>Coller</b>. Touche <b>Done</b>.</li>
-        <li>Retourne sur l'écran d'accueil. Laisse ton doigt sur un endroit vide jusqu'à ce que les icônes bougent.</li>
-        <li>Touche <b>+</b> (ou <b>Modifier → Ajouter un widget</b>), cherche <b>Scriptable</b>, choisis une taille et touche <b>Ajouter le widget</b>.</li>
-        <li>Laisse ton doigt sur le widget, puis touche <b>Modifier le widget</b>. À la ligne <b>Script</b>, choisis le script que tu as collé.</li>
-        <li>À la ligne <b>Parameter</b>, écris un de ces mots, sans accent :
-          <table>
-            <tr><td><b>priere</b></td><td>La prochaine prière.</td></tr>
-            <tr><td><b>journee</b></td><td>Toute ta journée.</td></tr>
-            <tr><td><b>suivi</b></td><td>Ce qui est fait et ce qui reste à faire.</td></tr>
-            <tr><td><b>ramadan</b></td><td>Combien de jours avant le Ramadan.</td></tr>
-          </table></li>
+        <li>Sur le premier appareil : <b>⚙ → Plus d'options → Mon lien privé</b>. Envoie-toi ce lien, par exemple par message.</li>
+        <li>Sur le deuxième appareil, installe l'app, puis <b>copie</b> le lien. Ne l'ouvre pas : copie-le seulement.</li>
+        <li>Dans l'app du deuxième appareil : <b>⚙ → Plus d'options → Coller un lien</b>. Si l'appareil demande la permission de coller, accepte.</li>
       </ol>
-      <p class="note"><b>Ne donne ton script à personne</b> : il ouvre ton agenda.</p>
+      <p>Les deux appareils ont maintenant le même agenda. Si tu avais déjà ajouté des choses sur le deuxième, elles sont gardées. Les changements arrivent quand tu ouvres l'app.</p>
+      <p class="note"><b>Garde ce lien secret.</b> Celui qui l'a peut lire et changer tout ton agenda. Pour montrer l'app à un ami, utilise <b>⚙ → Partager l'app</b> : ton agenda n'est pas dedans.</p>
 
-      <h2 id="probleme">Ça ne marche pas ?</h2>
+      <div class="iphone ordinateur">
+        <h3 id="calendrier">Avoir les alertes sans internet (iPhone et Mac)</h3>
+        <ol>
+          <li>Touche <b>⚙ → Plus d'options</b>.</li>
+          <li>À la ligne « Calendrier », touche <b>Ajouter</b>, puis <b>S'abonner</b> et <b>Ajouter</b>.</li>
+          <li>Regarde dans l'app Calendrier d'Apple : tes événements y sont.</li>
+        </ol>
+        <p>Si on te demande de garder les alertes, réponds oui. L'appareil relit ton agenda de temps en temps : un changement peut mettre quelques heures à arriver. Tu peux alors recevoir deux alertes, une de l'app et une du Calendrier.</p>
+      </div>
+
+      <div class="iphone">
+        <h3 id="widgets">Mettre un widget (iPhone)</h3>
+        <p>Un widget est un petit cadre sur l'écran d'accueil. Il montre ta prochaine prière sans ouvrir l'app. C'est l'étape la plus difficile : demande de l'aide à un grand si besoin.</p>
+        <img class="wide" src="/aide/widgets.png" width="724" height="547" loading="lazy" alt="Aperçu dessiné des widgets : priere, journee, suivi, ramadan et écran verrouillé" />
+        <p class="small">Image d'exemple : sur ton iPhone, cela peut être un peu différent.</p>
+        <ol>
+          <li>Dans l'App Store, installe <b>Scriptable</b>. C'est gratuit.</li>
+          <li>Dans Nour Planner : <b>⚙ → Plus d'options → Copier le script</b>.</li>
+          <li>Ouvre Scriptable. Touche <b>+</b>, en haut à droite. Laisse ton doigt sur la page vide, puis touche <b>Coller</b>. Touche <b>Done</b>.</li>
+          <li>Retourne sur l'écran d'accueil. Laisse ton doigt sur un endroit vide jusqu'à ce que les icônes bougent.</li>
+          <li>Touche <b>+</b> (ou <b>Modifier → Ajouter un widget</b>), cherche <b>Scriptable</b>, choisis une taille et touche <b>Ajouter le widget</b>.</li>
+          <li>Laisse ton doigt sur le widget, puis touche <b>Modifier le widget</b>. À la ligne <b>Script</b>, choisis le script que tu as collé.</li>
+          <li>À la ligne <b>Parameter</b>, écris un de ces mots, sans accent :
+            <table>
+              <tr><td><b>priere</b></td><td>La prochaine prière.</td></tr>
+              <tr><td><b>journee</b></td><td>Toute ta journée.</td></tr>
+              <tr><td><b>suivi</b></td><td>Ce qui est fait et ce qui reste à faire.</td></tr>
+              <tr><td><b>ramadan</b></td><td>Combien de jours avant le Ramadan.</td></tr>
+            </table></li>
+        </ol>
+        <p class="note"><b>Ne donne ton script à personne</b> : il ouvre ton agenda.</p>
+      </div>
+      <p class="android small">Les widgets et l'abonnement au calendrier n'existent pas dans la version Android.</p>
+
+      <h2 id="probleme">9. Ça ne marche pas ?</h2>
+      <p><b>Essaie toujours ça d'abord :</b></p>
+      <ol>
+        <li>Vérifie qu'internet marche : ouvre un autre site.</li>
+        <li>Ferme complètement l'app, puis ouvre-la à nouveau.</li>
+        <li>Toujours pareil ? Redémarre l'appareil.</li>
+      </ol>
+      <p>Ensuite, touche ton problème dans la liste :</p>
+
+      <details id="bloquees">
+        <summary>Je ne reçois pas de rappel, ou « Notifications bloquées »</summary>
+        <div class="iphone">
+          <ol>
+            <li>Ouvre l'app avec l'icône verte, pas dans Safari.</li>
+            <li>Ouvre <b>Réglages → Notifications → Nour Planner</b>.</li>
+            <li>Allume <b>Autoriser les notifications</b>. Allume aussi <b>Sons</b> et coche <b>Écran verrouillé</b>.</li>
+            <li>Regarde si une lune ou un mode <b>Concentration</b> est allumé. Éteins-le : il cache les messages.</li>
+            <li>Reviens dans l'app : <b>⚙ → Rappels → Tester</b>.</li>
+          </ol>
+          <p>Nour Planner n'est pas dans la liste ? Dans l'app, touche <b>⚙ → Rappels → Activer</b>. Le bouton n'est pas là ? L'app est ouverte dans Safari : refais <a href="#installer">l'installation</a>.</p>
+        </div>
+        <div class="android">
+          <ol>
+            <li>Laisse ton doigt sur l'icône verte, puis touche <b>Infos sur l'appli</b> (ou le petit « i »).</li>
+            <li>Touche <b>Notifications</b> et allume tout.</li>
+            <li>Pas mieux ? Ouvre l'adresse dans Chrome. Touche le petit dessin à gauche de l'adresse, puis <b>Autorisations → Notifications</b> et allume.</li>
+            <li>Éteins le mode <b>Ne pas déranger</b>.</li>
+            <li>Reviens dans l'app : <b>⚙ → Rappels → Tester</b>.</li>
+          </ol>
+          <p><b>Les rappels arrivent en retard ?</b> Le téléphone endort Chrome pour garder la batterie. C'est fréquent sur Samsung, Xiaomi, Oppo et Huawei. Ouvre <b>Paramètres → Applications → Chrome → Batterie</b> et choisis <b>Sans restriction</b> (ou « Non optimisée »). Sur Xiaomi, allume aussi <b>Démarrage automatique</b>.</p>
+        </div>
+        <div class="ordinateur">
+          <ol>
+            <li>Dans le navigateur, clique sur le petit dessin à gauche de l'adresse. À la ligne <b>Notifications</b>, choisis <b>Autoriser</b>, puis recharge la page.</li>
+            <li>Windows : ouvre <b>Paramètres → Système → Notifications</b>. Allume les notifications, ainsi que celles de ton navigateur et de Nour Planner. Éteins <b>Ne pas déranger</b>.</li>
+            <li>Mac : ouvre <b>Réglages Système → Notifications</b>, choisis Nour Planner ou ton navigateur, et allume.</li>
+            <li>Laisse le navigateur ouvert, puis clique sur <b>⚙ → Rappels → Tester</b>.</li>
+          </ol>
+          <p><b>Tu utilises Brave ?</b> Il bloque les rappels au départ. Ouvre <b>Paramètres → Confidentialité et sécurité</b>, allume la ligne qui parle des <b>services Google</b> et des messages <b>push</b>, puis ferme et rouvre Brave.</p>
+          <p><b>Fenêtre privée ?</b> Les rappels n'y marchent pas, et ton agenda disparaît quand tu la fermes. Utilise une fenêtre normale.</p>
+        </div>
+      </details>
+
       <details>
-        <summary>Je ne reçois pas de rappel</summary>
+        <summary>Je n'arrive pas à installer l'app</summary>
+        <div class="iphone">
+          <ul>
+            <li>Tu as ouvert le lien depuis Instagram, Snapchat, TikTok ou WhatsApp ? Écris l'adresse directement dans <b>Safari</b>.</li>
+            <li>« Sur l'écran d'accueil » n'est pas dans la liste ? Descends tout en bas et touche <b>Modifier les actions</b>.</li>
+            <li>Tu es en navigation privée (page sombre avec « Privé ») ? Ouvre un onglet normal.</li>
+            <li>Ton iPhone est ancien ? Mets-le à jour : <b>Réglages → Général → Mise à jour logicielle</b>. Il faut iOS 16.4.</li>
+          </ul>
+        </div>
+        <div class="android">
+          <ul>
+            <li>Tu as ouvert le lien depuis Instagram, Snapchat, TikTok ou WhatsApp ? Écris l'adresse directement dans <b>Chrome</b>.</li>
+            <li>Tu es en navigation privée ? Ouvre un onglet normal.</li>
+            <li>Mets Chrome à jour dans le Play Store.</li>
+            <li>L'icône est déjà là ? Alors Chrome ne propose plus de l'installer. Cherche « Nour Planner » dans tes apps.</li>
+          </ul>
+        </div>
+        <div class="ordinateur">
+          <ul>
+            <li>Utilise Chrome, Edge ou Brave sur Windows, et Safari ou Chrome sur Mac.</li>
+            <li>Tu es en navigation privée ? Ouvre une fenêtre normale.</li>
+            <li>Elle est peut-être déjà installée : cherche « Nour Planner » dans le menu Démarrer ou le Launchpad.</li>
+            <li>Sinon, garde l'adresse dans tes favoris : l'app marche aussi comme ça.</li>
+          </ul>
+        </div>
+      </details>
+
+      <details>
+        <summary>L'écran est blanc, ou l'app ne s'ouvre pas</summary>
+        <ol>
+          <li>Attends 10 secondes : après une mise à jour, l'app se recharge toute seule.</li>
+          <li>Vérifie internet, puis ferme complètement l'app et ouvre-la à nouveau.</li>
+          <li class="iphone">Ouvre l'adresse dans Safari. Si elle marche là, redémarre l'iPhone et réessaie avec l'icône.</li>
+          <li class="android">Ouvre l'adresse dans Chrome. Si elle marche là, redémarre le téléphone et réessaie avec l'icône.</li>
+          <li class="ordinateur">Appuie sur <b>Ctrl + F5</b> (Windows) ou <b>Cmd + Option + R</b> (Safari sur Mac).</li>
+        </ol>
+        <p class="note">Ne supprime pas l'app et n'efface pas les données du navigateur pour réparer : sans ton lien privé, tu perdrais ton agenda.</p>
+      </details>
+
+      <details id="vide">
+        <summary>Mon agenda est vide, ou il a disparu</summary>
         <ul>
-          <li>Sur iPhone, ouvre l'app avec l'icône verte, pas dans Safari.</li>
-          <li>Vérifie que tu as internet.</li>
-          <li>Touche ⚙ → Rappels → Tester.</li>
-          <li>Si l'app dit « Notifications refusées », ouvre les Réglages du téléphone, cherche Notifications, puis Nour Planner, et allume-les.</li>
+          <li>Regarde d'abord la date en haut. Touche <b>Revenir à aujourd'hui</b>.</li>
+          <li class="iphone">L'icône verte et Safari ont chacun leur agenda. Tu as ajouté des choses dans Safari ? Dans Safari : <b>⚙ → Plus d'options → Mon lien privé</b>. Dans l'app : <b>⚙ → Plus d'options → Coller un lien</b>.</li>
+          <li class="android ordinateur">Chaque navigateur a son agenda. Ouvre l'app avec le même navigateur qu'avant.</li>
+          <li>Tu as gardé ton lien privé ? Copie-le, puis <b>⚙ → Plus d'options → Coller un lien</b>. Tout revient.</li>
+          <li>Tu as effacé les données du navigateur ou supprimé l'app, et tu n'as pas le lien ? Alors l'agenda ne peut pas être retrouvé.</li>
         </ul>
       </details>
-      <details>
-        <summary>Je ne vois pas « Sur l'écran d'accueil »</summary>
-        <p>Tu as peut-être ouvert le lien depuis Instagram, Snapchat, TikTok ou WhatsApp. Écris l'adresse directement dans Safari et recommence.</p>
-      </details>
-      <details>
-        <summary>Mon agenda est vide après l'installation</summary>
-        <p>Sur iPhone, l'icône verte et Safari ont chacun leur agenda. Ajoute tes événements dans l'app avec l'icône verte. Pour retrouver ceux de Safari, utilise « Mon lien privé » dans Safari, puis « Coller un lien » dans l'app.</p>
-      </details>
+
       <details>
         <summary>Les heures de prière ne sont pas bonnes</summary>
-        <p>Touche ⚙ → Horaires de prière et vérifie ta ville. Les heures sont calculées pour ta ville. Elles peuvent changer de quelques minutes par rapport à ta mosquée. L'app ne peut pas encore lire les heures d'une mosquée.</p>
-      </details>
-      <details>
-        <summary>J'ai supprimé quelque chose et il revient demain</summary>
-        <p>Il se répète. Touche-le, descends et choisis « Supprimer toute la série ».</p>
-      </details>
-      <details>
-        <summary>Je veux enlever l'icône ou changer de téléphone</summary>
-        <p>Attention : garde d'abord ton lien privé (⚙ → Plus d'options → Mon lien privé), par exemple dans tes notes. Sans ce lien, tu ne pourras pas retrouver ton agenda.</p>
-      </details>
-      <details>
-        <summary>Est-ce que ça marche sans internet ?</summary>
-        <p>Oui, tu peux ouvrir l'app, regarder et ajouter. Mais les rappels n'arrivent qu'avec internet.</p>
+        <ul>
+          <li>Touche <b>⚙</b> et regarde la ville sous « Horaires de prière ». Ce n'est pas la bonne ? Touche <b>Modifier</b>.</li>
+          <li>Vérifie l'heure de ton appareil. Elle doit être réglée en automatique.</li>
+          <li>Quelques minutes de différence avec ta mosquée, c'est normal : l'app calcule les heures pour ta ville. Elle ne peut pas encore lire celles d'une mosquée.</li>
+        </ul>
       </details>
 
-      <h2 id="parents">Vie privée (pour les parents)</h2>
+      <details>
+        <summary>Ma position ne marche pas</summary>
+        <p>Le plus simple : écris le nom de ta ville. Le résultat est le même. Pour réparer la position :</p>
+        <ul>
+          <li class="iphone"><b>Réglages → Confidentialité et sécurité → Service de localisation</b> : allume-le, puis autorise Safari et Nour Planner.</li>
+          <li class="android">Allume la <b>Localisation</b> dans le menu qui descend du haut de l'écran, puis autorise Chrome.</li>
+          <li class="ordinateur">Clique sur le petit dessin à gauche de l'adresse et autorise la <b>Position</b>.</li>
+        </ul>
+      </details>
+
+      <details>
+        <summary>L'app ne trouve pas ma ville</summary>
+        <ul>
+          <li>Écris le nom complet, avec les tirets : « Asnières-sur-Seine ».</li>
+          <li>N'écris pas le code postal.</li>
+          <li>Tu habites un petit village ? Écris la grande ville la plus proche. Les heures seront presque les mêmes.</li>
+        </ul>
+      </details>
+
+      <details>
+        <summary>J'ai supprimé quelque chose et il revient</summary>
+        <p>Il se répète. Touche-le, descends et choisis <b>Supprimer toute la série</b>.</p>
+      </details>
+
+      <details>
+        <summary>Mes deux appareils n'ont pas le même agenda</summary>
+        <ol>
+          <li>Vérifie internet sur les deux.</li>
+          <li>Ouvre l'app sur l'appareil où tu as fait le changement. Attends 5 secondes.</li>
+          <li>Ferme et rouvre l'app sur l'autre appareil.</li>
+          <li>Toujours différent ? Refais <a href="#appareils">Mon lien privé, puis Coller un lien</a>.</li>
+        </ol>
+        <p>Si tu changes les deux appareils sans internet en même temps, seul le dernier changement est gardé.</p>
+      </details>
+
+      <details class="iphone">
+        <summary>Le widget ne marche pas</summary>
+        <ul>
+          <li>Il affiche une erreur ou reste vide ? Ouvre Scriptable et touche ton script une fois, avec internet.</li>
+          <li>Il montre la mauvaise chose ? Laisse ton doigt dessus, <b>Modifier le widget</b>, et vérifie le mot dans <b>Parameter</b> : sans accent et sans espace.</li>
+          <li>Il est en retard ? L'iPhone décide quand il se met à jour. Attends un peu.</li>
+          <li>Tu as collé le lien d'un autre appareil depuis ? Copie le script à nouveau et remplace l'ancien.</li>
+        </ul>
+      </details>
+
+      <details class="iphone ordinateur">
+        <summary>Le Calendrier d'Apple n'est pas à jour</summary>
+        <p>C'est normal pendant quelques heures. Sur iPhone, ouvre l'app Calendrier, touche <b>Calendriers</b> et tire la liste vers le bas. Ouvre aussi Nour Planner au moins une fois par mois.</p>
+      </details>
+
+      <details>
+        <summary>Est-ce que ça marche sans internet ?</summary>
+        <p>Oui : tu peux ouvrir l'app, regarder et ajouter. Tout est envoyé quand internet revient. Mais la première ouverture, la recherche de ville et les rappels ont besoin d'internet.</p>
+      </details>
+
+      <h2 id="messages">10. Ce que veulent dire les messages</h2>
+      <table>
+        <tr><td><b>Donne un titre à l'événement</b></td><td>Écris un nom dans la case « Titre ».</td></tr>
+        <tr><td><b>Choisis au moins un jour de la semaine</b></td><td>Touche un jour dans « Répéter ».</td></tr>
+        <tr><td><b>Coche au moins une date</b></td><td>Touche une date dans « Répéter ».</td></tr>
+        <tr><td><b>Ville introuvable</b></td><td>Vérifie comment le nom s'écrit, sans code postal.</td></tr>
+        <tr><td><b>Recherche impossible</b></td><td>Internet ne répond pas. Attends un peu, puis touche « Chercher ».</td></tr>
+        <tr><td><b>Position refusée</b> ou <b>introuvable</b></td><td>Écris ta ville à la place.</td></tr>
+        <tr><td><b>Notifications bloquées</b></td><td>Suis <a href="#bloquees">ces étapes</a>.</td></tr>
+        <tr><td><b>Installe d'abord l'app</b></td><td>Les rappels marchent seulement dans l'app installée. Suis <a href="#installer">l'installation</a>.</td></tr>
+        <tr><td><b>Désactivés sur cet appareil</b></td><td>Touche « Activer », puis « Autoriser ».</td></tr>
+        <tr><td><b>Pas de réponse du serveur</b></td><td>Vérifie internet, puis touche « Réessayer ».</td></tr>
+        <tr><td><b>Test impossible</b></td><td>Vérifie internet et réessaie. Sinon, suis <a href="#bloquees">ces étapes</a>.</td></tr>
+        <tr><td><b>Ce n'est pas un lien Nour Planner</b></td><td>Copie le lien en entier. Il contient « #lien= ».</td></tr>
+        <tr><td><b>Effacement incomplet</b></td><td>Internet a coupé. Touche encore « Effacer mes données ».</td></tr>
+        <tr><td><b>Horaires de Paris en attendant ta ville</b></td><td>Touche « Choisir ma ville ».</td></tr>
+      </table>
+
+      <h2 id="entretien">11. Mettre à jour ou enlever l'app</h2>
+      <h3>Mettre à jour</h3>
+      <p>Rien à faire : l'app se met à jour toute seule. Pour avoir la nouveauté tout de suite, ferme l'app et ouvre-la deux fois, avec internet.</p>
+      <h3>Changer d'appareil ou enlever l'app</h3>
+      <p class="note"><b>Avant tout, garde ton lien privé</b> : ⚙ → Plus d'options → <b>Mon lien privé</b>. Mets-le dans tes notes. Sans lui, tu ne retrouveras pas ton agenda.</p>
+      <ul>
+        <li class="iphone">Laisse ton doigt sur l'icône verte, puis touche <b>Supprimer</b>.</li>
+        <li class="android">Laisse ton doigt sur l'icône verte, puis touche <b>Désinstaller</b>.</li>
+        <li class="ordinateur">Chrome et Edge : ouvre l'app, clique sur les trois points en haut de sa fenêtre, puis <b>Désinstaller</b>. Safari sur Mac : mets l'app à la corbeille depuis ton dossier Applications.</li>
+        <li>Pour effacer aussi ce qui est sur le serveur, touche d'abord <b>⚙ → Plus d'options → Effacer mes données</b>. C'est définitif. Tu as plusieurs appareils liés ? Fais-le sur chacun, sinon l'autre renverra son agenda.</li>
+      </ul>
+
+      <h2 id="parents">12. Vie privée (pour les parents)</h2>
       <ul>
         <li>Aucun compte, aucune pub, aucun achat, aucun suivi publicitaire.</li>
         <li>L'agenda, les prières cochées et la ville sont gardés sur le serveur de l'app (Cloudflare), pour la sauvegarde et les rappels.</li>
         <li>Ces données ne sont pas chiffrées de bout en bout. La personne qui gère le serveur pourrait techniquement les lire. N'y écrivez rien de secret : ni adresse, ni téléphone, ni mot de passe.</li>
         <li>La recherche de ville passe par Open-Meteo. Le nom du lieu trouvé par la position vient de BigDataCloud.</li>
-        <li>Pour tout effacer du téléphone et du serveur : ⚙ → Plus d'options → <b>Effacer mes données</b>. C'est définitif.</li>
+        <li>Pour tout effacer du téléphone et du serveur : ⚙ → Plus d'options → <b>Effacer mes données</b>.</li>
       </ul>
 
       <p style="margin-top: 40px"><a class="btn" href="/">Ouvrir l'app</a></p>
     </main>
+    <script>
+      // Affiche les étapes de l'appareil utilisé (un iPad se présente comme un Mac tactile), ou de celui choisi en haut.
+      var ua = navigator.userAgent;
+      var vu = /iPhone|iPad/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1) ? 'iphone' : /Android/.test(ua) ? 'android' : 'ordinateur';
+      function montre(v) {
+        document.documentElement.dataset.vu = v;
+        document.querySelector('input[value=' + v + ']').checked = true;
+      }
+      document.querySelectorAll('input[name=vu]').forEach(function (i) { i.onchange = function () { montre(i.value); }; });
+      montre(/^(iphone|android|ordinateur)$/.test(location.search.slice(1)) ? location.search.slice(1) : vu);
+      // Un lien vers un problème l'ouvre ; un lien vers une partie d'un autre appareil change l'appareil affiché.
+      function ouvre() {
+        var e = location.hash && document.getElementById(location.hash.slice(1));
+        if (!e) return;
+        if (e.tagName === 'DETAILS') e.open = true;
+        if (!e.getClientRects().length) montre('iphone');
+        e.scrollIntoView();
+      }
+      addEventListener('hashchange', ouvre);
+      addEventListener('load', ouvre);
+    </script>
   </body>
 </html>

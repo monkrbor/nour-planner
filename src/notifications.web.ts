@@ -34,6 +34,11 @@ const supported = () => 'serviceWorker' in navigator && 'PushManager' in window 
 /** iPhone dans Safari : sans l'ajout à l'écran d'accueil, pas de rappels (et les données de Safari n'y sont pas reprises). */
 export const needsInstall = () => !supported() && (navigator as { standalone?: boolean }).standalone === false;
 
+/** Appareil de l'utilisateur, pour lui montrer les bonnes étapes (un iPad se présente comme un Mac tactile). */
+export const device: 'iphone' | 'android' | 'ordinateur' =
+  /iPhone|iPad/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? 'iphone'
+  : /Android/.test(navigator.userAgent) ? 'android' : 'ordinateur';
+
 /** Ouvre le guide en images (public/aide.html), à la partie demandée. */
 export const openGuide = (part = '') => {
   window.location.href = `/aide${part && `#${part}`}`;
@@ -83,7 +88,11 @@ export function scheduleReminders(list: Reminder[], occurrences: UpcomingOccurre
     let sub: PushSubscriptionJSON | undefined;
     if (supported()) {
       state = Notification.permission === 'granted' ? list.length : Notification.permission === 'denied' ? false : 'ask';
-      if (state === list.length) sub = await subscription();
+      if (state === list.length) {
+        // Navigateur qui bloque les envois (Brave par défaut) : le calendrier doit quand même partir.
+        sub = await subscription().catch(() => undefined);
+        if (!sub) state = false;
+      }
     }
     const res = await post('/api/sync', {
       token: token(),
@@ -102,7 +111,8 @@ export function scheduleReminders(list: Reminder[], occurrences: UpcomingOccurre
 /** À appeler depuis un appui : Safari n'affiche la demande d'autorisation qu'à ce moment-là. */
 export async function enableNotifications(): Promise<ScheduleResult> {
   if (!supported()) return 'install';
-  if ((await Notification.requestPermission()) !== 'granted') return false;
+  const answer = await Notification.requestPermission();
+  if (answer !== 'granted') return answer === 'denied' ? false : 'ask'; // fenêtre fermée sans répondre : on pourra redemander
   return scheduleReminders(last, lastOcc);
 }
 

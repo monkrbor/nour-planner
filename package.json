@@ -10,6 +10,7 @@
     "web": "expo start --web",
     "test": "jest",
     "typecheck": "tsc --noEmit",
+    "essai": "node scripts/essai.mjs",
     "widget": "esbuild src/widget/scriptable.js --bundle --minify --format=cjs --target=safari15 --banner:js=\"/* nour-widget */\" --outfile=dist/widget.js",
     "export": "expo export -p web && npm run widget",
     "deploy": "npm run export && npx --yes wrangler@latest deploy"

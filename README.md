@@ -10,14 +10,15 @@ Pas de compte. Pas de pub. Rien à payer.
 
 ## [👉 Ouvrir l'app](https://nour-planner.nour-planner.workers.dev)
 
-[📖 Lire le guide complet en images](https://nour-planner.nour-planner.workers.dev/aide)
+[📖 Lire le guide complet en images](https://nour-planner.nour-planner.workers.dev/aide) · [🤖 Télécharger l'APK Android](https://github.com/monkrbor/nour-planner/releases/latest/download/NourPlanner.apk)
 
 </div>
 
 <p align="center">
-  <img src="public/aide/jour.png" width="30%" alt="La journée avec les prières et les choses à faire" />
-  <img src="public/aide/semaine.png" width="30%" alt="La semaine" />
-  <img src="public/aide/sombre.png" width="30%" alt="La journée en mode sombre" />
+  <img src="public/aide/jour.png" width="23%" alt="La journée avec les prières et les choses à faire" />
+  <img src="public/aide/semaine.png" width="23%" alt="La semaine" />
+  <img src="public/aide/jeune.png" width="23%" alt="Le suivi du jeûne sur un mois hégirien" />
+  <img src="public/aide/sombre.png" width="23%" alt="La journée en mode sombre" />
 </p>
 
 ## C'est quoi ?
@@ -28,6 +29,9 @@ L'app te montre les heures des 5 prières et ce que tu as à faire dans la journ
 - Ton téléphone te **prévient** quand c'est l'heure.
 - Tu **coches** ce que tu as fait.
 - Tu peux voir ta **journée**, ta **semaine**, ton **mois** ou ton **année**.
+- Tu notes les jours où tu as **jeûné**, et l'app les compte sur l'année hégirienne.
+- Tu choisis tes **jeûnes surérogatoires** (lundi et jeudi, jours blancs, Arafat, Achoura, Chawwal) : le suhour et l'iftar s'ajoutent avec leurs rappels.
+- Le **Ramadan** et la **prière du vendredi** s'ajoutent en un geste.
 
 > [!NOTE]
 > Tu n'as rien à télécharger sur cette page GitHub. N'appuie pas sur le bouton vert « Code » : il sert seulement aux développeurs.
@@ -57,7 +61,7 @@ Il faut iOS 16.4 ou plus (Réglages → Général → Informations).
 
 ## Installer sur un Android
 
-L'app n'est pas dans le Play Store. Tout se fait dans **Chrome**.
+L'app n'est pas dans le Play Store. Deux façons, au choix : avec **Chrome** (ci-dessous) ou avec le [fichier APK](#autre-façon--le-fichier-apk).
 
 1. Ouvre **Chrome** et va sur **[nour-planner.nour-planner.workers.dev](https://nour-planner.nour-planner.workers.dev)**.
 2. Si l'app te montre un bouton **Installer**, touche-le, puis touche encore **Installer**. Passe à l'étape 5.
@@ -67,7 +71,9 @@ L'app n'est pas dans le Play Store. Tout se fait dans **Chrome**.
 
 <p align="center"><img src="public/aide/android-1.png" width="230" alt="Dessin : le menu trois points, puis Ajouter à l'écran d'accueil" /></p>
 
-**Autre façon : le fichier APK.** L'app est la même. Garde une seule des deux, sinon tu auras deux icônes. Il faut Android 8 ou plus, et Chrome.
+### Autre façon : le fichier APK
+
+L'app est la même. Garde une seule des deux, sinon tu auras deux icônes. Il faut Android 8 ou plus, et Chrome.
 
 1. Sur ton téléphone, télécharge **[NourPlanner.apk](https://github.com/monkrbor/nour-planner/releases/latest/download/NourPlanner.apk)**. Si Chrome dit que le fichier peut être dangereux, touche **Télécharger quand même** : il le dit pour tous les fichiers de ce type.
 2. Touche **Ouvrir**. Si le téléphone bloque les « applis inconnues », touche **Paramètres**, allume **Autoriser cette source**, puis reviens.
@@ -134,7 +140,7 @@ Exemple : du sport après le Maghreb.
 | Changer quelque chose | Touche-le, change-le, puis **Enregistrer** |
 | Supprimer | Touche-le, descends, puis **Supprimer** |
 | Ajouter le Ramadan et le vendredi | ⚙, puis **Ajouter** à la ligne « Ramadan et Jumu'a » |
-| Noter les jours où j'ai jeûné | ⚙ → **Suivi du jeûne**, puis **Oui** ou **Non** |
+| Noter les jours où j'ai jeûné | ⚙ → **Suivi du jeûne**, puis **Oui** ou **Non**. Touche un autre jour pour le changer |
 | Ajouter des jeûnes (lundi et jeudi, jours blancs, Arafat…) | ⚙ → ligne **Jeûne**, puis touche ceux que tu veux |
 | Avoir le même agenda sur deux appareils | Premier appareil : ⚙ → Plus d'options → **Mon lien privé**. Deuxième : **Coller un lien** |
 | Montrer l'app à un ami | ⚙ → **Partager l'app** (ton agenda n'est pas partagé) |

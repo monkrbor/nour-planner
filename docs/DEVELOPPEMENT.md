@@ -12,7 +12,9 @@ Pour utiliser l'app, lis plutôt le [README](../README.md).
 | Notifications | Web Push (VAPID) sans dépendance, envoi chaque minute |
 | Hors connexion | Service worker (`public/sw.js`) |
 | Widgets | Script Scriptable généré avec le code de l'app |
-| Tests | Jest |
+| Android | APK (Trusted Web Activity, dossier `apk/`) construit par GitHub Actions |
+| Hégire et jeûnes | Calendrier Umm al-Qura du navigateur (`Intl`), `src/domain/hijri.ts` |
+| Tests | Jest, plus `npm run essai` dans un vrai navigateur |
 
 ```
 src/domain/    Règles : horaires, répétitions, rappels, calendrier hégirien
@@ -121,7 +123,7 @@ Le dossier `apk/` contient une petite appli qui ouvre le site en plein écran av
 - L'offre gratuite permet environ 45 rappels par minute. Au-delà, ils partent la minute suivante.
 - Si deux appareils liés sont modifiés hors connexion, le dernier envoyé remplace l'autre.
 - Les dates hégiriennes suivent le calendrier Umm al-Qura et peuvent différer d'un jour de l'annonce locale.
-- L'app est surtout testée sur iPhone.
+- L'app est surtout testée sur iPhone et dans Edge. L'APK est testé sur un Android virtuel (Actions → Essai APK), pas sur de vrais téléphones Android.
 - Mawaqit chiffre ses horaires depuis décembre 2026 : l'app ne propose plus de lire la page d'une mosquée. Le code reste en place (`src/data/mawaqit.ts`), au cas où un accès serait donné.
 
 Le journal détaillé du projet est dans [NOTES.md](../NOTES.md). Le plan de départ est dans [ARCHITECTURE.md](../ARCHITECTURE.md).

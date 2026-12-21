@@ -1,6 +1,7 @@
 {
   "name": "Nour Planner",
   "short_name": "Nour Planner",
+  "description": "L'agenda gratuit organisé autour des 5 prières, avec le suivi du jeûne.",
   "lang": "fr",
   "start_url": "/",
   "scope": "/",

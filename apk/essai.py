@@ -20,9 +20,13 @@ time.sleep(20); shot('1-ouverture')
 tap('Plus tard'); tap('Paramètres.*'); shot('2-parametres')
 tap('Activer'); shot('3-demande'); tap('Allow|Autoriser', 6, False); tap('Allow|Autoriser', 2, False); shot('4-active')
 adb('shell', 'cmd', 'statusbar', 'collapse'); time.sleep(1)
-tap('Tester'); time.sleep(12); shot('5-teste')
-n = adb('shell', 'dumpsys', 'notification', '--noredact').decode('utf8', 'ignore')
-found = [l.strip()[:200] for l in n.splitlines() if re.search(r'NotificationRecord.*(nourplanner|chrome)|Test de rappel|tout fonctionne', l)]
+tap('Tester'); shot('5-teste')
+# Les notifications passent par Google : parfois lentes sur un téléphone virtuel.
+for _ in range(30):
+    n = adb('shell', 'dumpsys', 'notification', '--noredact').decode('utf8', 'ignore')
+    found = [l.strip()[:200] for l in n.splitlines() if re.search(r'NotificationRecord.*(nourplanner|chrome)|Test de rappel|tout fonctionne', l)]
+    if any('fonctionne' in l for l in found): break
+    time.sleep(2)
 print('\n'.join(found), flush=True)
 adb('shell', 'cmd', 'statusbar', 'expand-notifications'); time.sleep(3); shot('6-notification'); adb('shell', 'cmd', 'statusbar', 'collapse'); time.sleep(2)
 # Suivi du jeûne : répondre « Oui » pour aujourd'hui, le compteur passe à 1.

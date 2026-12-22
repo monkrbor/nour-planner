@@ -26,16 +26,6 @@ function text(parent, value, size, { bold = false, color = TEXT, opacity = 1 } =
   return t;
 }
 
-// Compte à rebours tenu à jour par l'iPhone, même si le widget n'est pas relu.
-function countdown(parent, at, size, color = MUTED) {
-  const d = parent.addDate(at);
-  d.applyRelativeStyle();
-  d.font = Font.systemFont(size);
-  d.textColor = color;
-  d.lineLimit = 1;
-  d.minimumScaleFactor = 0.7;
-}
-
 function column(parent) {
   const c = parent.addStack();
   c.layoutVertically();
@@ -52,7 +42,6 @@ function nextPrayerBlock(parent, d) {
   text(parent, 'Prochaine prière', 12, { color: MUTED });
   text(parent, d.next.label, 24, { bold: true, color: PRIMARY });
   text(parent, d.next.time, 20, { bold: true });
-  countdown(parent, d.next.at, 12);
 }
 
 function chip(parent) {
@@ -65,7 +54,7 @@ function chip(parent) {
   return c;
 }
 
-/** Lieu, compte à rebours, lever du soleil, date hégirienne et les 5 prières ; en grand, ce qui reste à faire. */
+/** Lieu, prochaine prière, lever du soleil, date hégirienne et les 5 prières ; en grand, ce qui reste à faire. */
 function prayerBoard(w, d, family) {
   const big = family === 'large'; // en moyen, tout doit tenir sur 158 points de haut
   w.backgroundColor = GREEN;
@@ -74,12 +63,9 @@ function prayerBoard(w, d, family) {
   place.lineLimit = big ? 2 : 1;
   top.addSpacer();
   const right = column(top);
-  text(right, `${d.next.label} dans`, 13, { color: ON_GREEN }).rightAlignText();
-  const timer = right.addDate(d.next.at);
-  timer.applyTimerStyle();
-  timer.font = Font.boldSystemFont(big ? 26 : 22);
-  timer.textColor = ON_GREEN;
-  timer.rightAlignText();
+  // L'heure, pas un compte à rebours : celui de Scriptable repart vers le haut après zéro tant que l'iPhone n'a pas relu le widget.
+  text(right, 'Prochaine prière', 13, { color: ON_GREEN }).rightAlignText();
+  text(right, `${d.next.label} ${d.next.time}`, big ? 26 : 22, { bold: true, color: ON_GREEN }).rightAlignText();
   w.addSpacer(big ? 8 : 4);
 
   const chips = w.addStack();
@@ -97,8 +83,8 @@ function prayerBoard(w, d, family) {
   w.addSpacer(big ? 8 : 4);
 
   const prayers = w.addStack();
-  const iqama = d.prayers.some((p) => p.iqama != null);
-  d.prayers.forEach((p, i) => {
+  const iqama = d.board.some((p) => p.iqama != null);
+  d.board.forEach((p, i) => {
     if (i) prayers.addSpacer();
     const isNext = p.id === d.next.id && !p.past;
     const c = column(prayers);
@@ -115,13 +101,13 @@ function prayerBoard(w, d, family) {
   w.addSpacer(14);
   text(w, 'À prévoir', 13, { bold: true, color: GOLD });
   w.addSpacer(6);
-  const todo = d.agenda.filter((e) => !e.past);
+  const todo = d.agenda.filter((e) => !e.past && !e.done);
   const later = !todo.length && d.nextEvent ? [{ ...d.nextEvent, time: [d.nextEvent.day, d.nextEvent.time].filter(Boolean).join(' ') }] : [];
-  if (!todo.length && !later.length) return void text(w, "Rien de prévu aujourd'hui", 14, { color: ON_GREEN, opacity: 0.8 });
+  if (!todo.length && !later.length) return void text(w, 'Rien de prévu', 14, { color: ON_GREEN, opacity: 0.8 });
   const list = [...todo, ...later];
   for (const e of list.slice(0, 6)) {
     const r = row(w);
-    text(r, e.tracked ? (e.done ? '✓' : '○') : '•', 14, { bold: true, color: GOLD });
+    text(r, e.tracked ? '○' : '•', 14, { bold: true, color: GOLD });
     r.addSpacer(8);
     text(r, e.title, 14, { bold: true, color: ON_GREEN });
     r.addSpacer();
@@ -297,9 +283,10 @@ function build(d, kind, family, now, url) {
     WIDGETS[kind](w, d, family);
     w.addSpacer();
   }
-  // Demande une relecture juste après le prochain changement, au plus tard dans 30 min (l'iPhone décide du moment exact).
-  const changes = [d.next.at, d.nextEvent?.at].filter(Boolean).map((x) => x.getTime() + 60_000);
-  w.refreshAfterDate = new Date(Math.min(now.getTime() + 30 * 60_000, ...changes));
+  // Relecture demandée au prochain changement, au plus tard dans 1 h : l'iPhone n'en accorde qu'un nombre limité par jour et décide du moment exact.
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const changes = [d.next.at, d.nextEvent?.at, midnight].filter(Boolean).map((x) => x.getTime() + 1000);
+  w.refreshAfterDate = new Date(Math.min(now.getTime() + 60 * 60_000, ...changes));
   return w;
 }
 

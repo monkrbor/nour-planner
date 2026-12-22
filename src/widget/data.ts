@@ -24,13 +24,19 @@ export function widgetData({ events, done, mosque }: Synced, now: Date) {
 
   const np = nextPrayer(times, nowMin);
   const npDay = np.tomorrow ? addDays(today, 1) : today;
-  const npTime = computeTimes(mosque, npDay)[np.id];
+  const npTimes = computeTimes(mosque, npDay);
+  const npTime = npTimes[np.id];
+  const prayersOn = (day: ISODate, t: typeof times) =>
+    PRAYER_ORDER.map((id) => ({
+      id, label: PRAYER_LABELS[id], time: t[id], iqama: mosque.iqama?.[id] ?? null,
+      past: day === today && hhmmToMin(t[id]) <= nowMin, done: !!done[day]?.includes(`prayer:${id}`),
+    }));
 
   // Prochain événement, au plus dans les 7 jours.
   let nextEvent: { title: string; time: string; day: string | null; at: Date } | null = null;
   for (let i = 0; i < 7 && !nextEvent; i++) {
     const day = addDays(today, i);
-    const o = on(day).find((x) => i > 0 || x.startMin > nowMin);
+    const o = on(day).find((x) => i > 0 || (x.startMin > nowMin && !isDone(x.eventId)));
     if (o) nextEvent = { title: o.title, time: minToHHmm(o.startMin), day: i === 0 ? null : i === 1 ? 'Demain' : capitalize(formatShortDate(day)), at: dateAt(day, o.startMin) };
   }
 
@@ -51,9 +57,11 @@ export function widgetData({ events, done, mosque }: Synced, now: Date) {
   const start = inRamadan ? null : ramadanDates(today, 385)[0];
   return {
     place: mosque.name,
-    sunrise: times.sunrise,
+    sunrise: npTimes.sunrise,
     hijri: hijriLabel(today),
-    prayers: PRAYER_ORDER.map((id) => ({ id, label: PRAYER_LABELS[id], time: times[id], iqama: mosque.iqama?.[id] ?? null, past: hhmmToMin(times[id]) <= nowMin, done: isDone(`prayer:${id}`) })),
+    prayers: prayersOn(today, times),
+    /** Jour de la prochaine prière : après l'Ichaa, les horaires de demain. */
+    board: prayersOn(npDay, npTimes),
     next: { id: np.id, label: PRAYER_LABELS[np.id], time: npTime, at: dateAt(npDay, hhmmToMin(npTime)) },
     nextEvent,
     agenda,

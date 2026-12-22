@@ -30,6 +30,20 @@ test('après l’Ichaa : Fajr et événement du lendemain', () => {
   expect([w.nextEvent?.title, w.nextEvent?.day]).toEqual(['coran', 'Demain']);
 });
 
+test('à chaque minute du jour : la prochaine prière est à venir, et seule elle est mise en avant', () => {
+  for (let m = 0; m < 1440; m++) {
+    const now = new Date(2026, 11, 21, 0, m, 30);
+    const w = widgetData(data, now);
+    expect(w.next.at.getTime()).toBeGreaterThan(now.getTime());
+    expect(w.board.find((p) => !p.past)).toMatchObject({ id: w.next.id, time: w.next.time });
+  }
+});
+
+test('un événement déjà coché n’est plus annoncé', () => {
+  const w = widgetData({ ...data, done: { '2026-12-21': ['sport'] } }, new Date(2026, 11, 21, 14, 0));
+  expect([w.nextEvent?.title, w.nextEvent?.day]).toEqual(['coran', 'Demain']);
+});
+
 test('pendant le Ramadan', () => {
   expect(widgetData(data, new Date(2027, 1, 10, 12, 0)).ramadan).toMatchObject({ active: true, fajr: '06:30', maghrib: '17:00' });
 });

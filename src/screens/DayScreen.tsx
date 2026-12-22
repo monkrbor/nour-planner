@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Animated, PanResponder, Platform, Pressable as RNPressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, AppState, PanResponder, Platform, Pressable as RNPressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { haptic, Pressable, reduceMotion, spring } from '../ui/motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -10,7 +10,7 @@ import { hijriLabel } from '../domain/hijri';
 import { fetchMosque } from '../data/mawaqit';
 import type { Draft } from '../domain/draft';
 import { computeTimes } from '../domain/prayerCalc';
-import { upcomingOccurrences, upcomingReminders, type Reminder } from '../domain/reminders';
+import { upcomingOccurrences, upcomingReminders } from '../domain/reminders';
 import { enableNotifications, needsInstall, openGuide, scheduleReminders, useInstall, type ScheduleResult } from '../notifications';
 import EventForm, { type Scope } from './EventForm';
 import MosqueScreen from './MosqueScreen';
@@ -60,8 +60,8 @@ export default function DayScreen() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [fastsOpen, setFastsOpen] = useState(false);
   const [scheduled, setScheduled] = useState<ScheduleResult>(null);
-  const [nextReminder, setNextReminder] = useState<Reminder | null>(null);
   const [now, setNow] = useState(nowMinutes);
+  const [today, setToday] = useState(() => toISODate(new Date()));
   const [done, updateDone] = useDone();
   const [hiddenTips, updateHiddenTips] = useHiddenTips();
   const install = useInstall();
@@ -101,7 +101,6 @@ export default function DayScreen() {
     setDate(nextDate);
   }
 
-  const today = toISODate(new Date());
   const isToday = date === today;
 
   // App laissée ouverte pendant la nuit : on passe au nouveau jour, sauf si un autre jour est affiché.
@@ -136,15 +135,22 @@ export default function DayScreen() {
     if (!events || !mosque) return;
     const web = Platform.OS === 'web';
     const list = upcomingReminders(events, new Date(), web ? 30 : 7, (d) => computeTimes(mosque, d), web ? 1000 : undefined);
-    setNextReminder(list[0] ?? null);
     // Web : le serveur garde aussi les occurrences pour le calendrier abonné de l'iPhone (alertes sans internet).
     scheduleReminders(list, web ? upcomingOccurrences(events, new Date(), 30, (d) => computeTimes(mosque, d)) : undefined).then(setScheduled);
   }, [events, mosque, today]);
 
-  // Ligne « maintenant » rafraîchie chaque minute.
+  // Heure et date relues toutes les 10 s et dès le retour dans l'app (en arrière-plan, le téléphone arrête l'horloge).
   useEffect(() => {
-    const id = setInterval(() => setNow(nowMinutes()), 60_000);
-    return () => clearInterval(id);
+    const tick = () => {
+      setNow(nowMinutes());
+      setToday(toISODate(new Date()));
+    };
+    const id = setInterval(tick, 10_000);
+    const sub = AppState.addEventListener('change', tick);
+    return () => {
+      clearInterval(id);
+      sub.remove();
+    };
   }, []);
 
   // Défilement initial : 1 h avant maintenant (aujourd'hui) ou un peu avant le Fajr.
@@ -185,6 +191,7 @@ export default function DayScreen() {
   }, [justSaved]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const upcoming = prayers && isToday ? nextPrayer(prayers, now) : null;
+  const untilNext = upcoming && (upcoming.tomorrow ? 1440 + hhmmToMin(computeTimes(mosque!, addDays(date, 1)).fajr) : upcoming.atMin) - now;
   const hijri = view === 'jour' ? hijriLabel(date) : null;
   // Rappels coupés : un point sur l'icône Paramètres.
   const needsAttention = scheduled === false || scheduled === 'ask' || scheduled === 'install';
@@ -324,7 +331,7 @@ export default function DayScreen() {
         {upcoming && (
           <Text style={s.nextPrayer} accessibilityLiveRegion="polite">
             {PRAYER_LABELS[upcoming.id]} dans{' '}
-            {formatDuration(upcoming.tomorrow ? upcoming.atMin + 1440 - now : upcoming.atMin - now)}
+            {formatDuration(untilNext!)}
           </Text>
         )}
       </View>
@@ -418,7 +425,7 @@ export default function DayScreen() {
             if (b.kind === 'prayer') {
               const { id } = b;
               const c = theme.prayer[id];
-              const n = narrow ? 0 : seriesOf(`prayer:${id}`, () => true);
+              const n = narrow || !isToday ? 0 : seriesOf(`prayer:${id}`, () => true);
               return (
                 <Pressable
                   key={id}
@@ -435,7 +442,8 @@ export default function DayScreen() {
                       {n > 1 && <Text style={s.series}>{`  ${n} j de suite`}</Text>}
                     </Text>
                     {b.columns < 3 && <Text style={[s.prayerTime, narrow && s.narrowText, { color: c.text }]}>{prayers![id]}</Text>}
-                    {canCheck && (
+                    {/* Une prière ne se coche pas avant son heure. */}
+                    {canCheck && (!isToday || b.startMin <= now || isDone(`prayer:${id}`)) && (
                       <Check on={isDone(`prayer:${id}`)} color={c.edge} label={`${PRAYER_LABELS[id]} faite`} onPress={() => toggle(`prayer:${id}`)} small={b.columns > 3} s={s} />
                     )}
                   </View>
@@ -449,7 +457,7 @@ export default function DayScreen() {
             const anchor = timingLabel(o.timing);
             const time = `${minToHHmm(o.startMin)} – ${minToHHmm(o.endMin)}`;
             const ev = events?.find((e) => e.id === o.eventId);
-            const series = o.isRecurring && ev?.tracked ? seriesOf(o.eventId, (d) => !!occurrenceOn(ev, d)) : 0;
+            const series = isToday && o.isRecurring && ev?.tracked ? seriesOf(o.eventId, (d) => !!occurrenceOn(ev, d)) : 0;
             const check = canCheck && ev?.tracked && (
               <Check on={isDone(o.eventId)} color={o.color ? theme.event[o.color].edge : theme.primary} label={`${o.title} fait`} onPress={() => toggle(o.eventId)} s={s} />
             );
@@ -493,7 +501,7 @@ export default function DayScreen() {
                       {o.isRecurring ? '↻ Récurrent' : ''}
                       {o.isRecurring && o.reminders.length ? '   ' : ''}
                       {o.reminders.length
-                        ? `◷ ${o.reminders.map((m) => (m === 0 ? "à l'heure" : `${m} min avant`)).join(', ')}`
+                        ? `◷ ${o.reminders.map((m) => (m === 0 ? "à l'heure" : `${formatDuration(m)} avant`)).join(', ')}`
                         : ''}
                     </Text>
                   )}
@@ -532,7 +540,7 @@ export default function DayScreen() {
           updateEvents={updateEvents}
           scheduled={scheduled}
           setScheduled={setScheduled}
-          nextReminder={nextReminder}
+          nextReminder={upcomingReminders(events, new Date(), Platform.OS === 'web' ? 30 : 7, (d) => computeTimes(mosque, d), 1)[0] ?? null}
           onOpenFasts={() => {
             setSettingsOpen(false);
             setFastsOpen(true);

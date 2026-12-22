@@ -160,7 +160,8 @@ async function eventsRun() {
   await test('Série : supprimer toute la série', () => a.js("await tap('Coran long, de'); await tap('Supprimer toute la série'); return !ev('Coran') && !text().includes('Coran')"));
   await test('Supprimer un événement simple', () => a.js("await tap('Nuit'); await tap('Supprimer'); return !ev('Nuit')"));
   await test('Cocher et décocher un événement', () => a.js(`const done = () => JSON.stringify(JSON.parse(localStorage['nour.done.v1'] || '{}')['${iso()}'] || []); await tap('Lecture fait'); const r = done().includes(ev('Lecture').id); await tap('Lecture fait'); return r && !done().includes(ev('Lecture').id)`));
-  await test('Cocher une prière', () => a.js(`await tap('Fajr faite'); return JSON.parse(localStorage['nour.done.v1'])['${iso()}'].includes('prayer:fajr')`));
+  await test('Cocher une prière', () => a.js(`await tap('Jour précédent'); await tap('Fajr faite'); const r = JSON.parse(localStorage['nour.done.v1'])['${iso(-1)}'].includes('prayer:fajr'); await tap('Revenir à'); return r`));
+  await test('Prière à venir : pas de case avant l’heure', () => a.js("const m = /(Fajr|Dhuhr|Asr|Maghreb|Ichaa) dans/.exec(text()); if (!m) return false; if (m[1] === 'Fajr' && new Date().getHours() > 12) return true; return !document.querySelector('[role=checkbox][aria-label=\"' + m[1] + ' faite\"]')"));
   await test('Vue semaine : événements et cases', () => a.js("await tap('Semaine'); return text().includes('Lecture') && text().includes('Ouvrir') && /À faire|Pas fait/.test(text())"));
   await test('Vue mois, puis ouverture d’un jour', () => a.js("await tap('Mois'); const r = document.querySelectorAll('[aria-label*=\"événement\"]').length > 1; els().find((e) => /^mer/i.test(e.getAttribute('aria-label') || '')).click(); await sleep(700); return r && /Mercredi/.test(text())"));
   await test('Vue année, puis ouverture d’un mois', () => a.js("await tap('Année'); await tap('Année suivante'); const y = text().includes(String(new Date().getFullYear() + 1)); els().find((e) => /^mars/i.test(e.getAttribute('aria-label') || e.textContent)).click(); await sleep(700); const r = /Mars/.test(text()); await tap('Jour'); await tap('Revenir à'); return y && r"));
@@ -230,8 +231,12 @@ async function phoneRun() {
     });
   await test('Passage à minuit : le nouveau jour s’affiche', async () => {
     await day.js('shift = 86400000');
-    await wait(61_000); // l'app regarde l'heure chaque minute
-    return day.js(`return text().includes('${new Date(Date.now() + 864e5).getDate()} ') && !text().includes("Revenir à aujourd'hui")`);
+    // L'app relit la date toutes les 10 s ; un onglet caché peut attendre une minute.
+    for (let i = 0; i < 40; i++) {
+      await wait(2000);
+      if (await day.js(`return text().includes('${new Date(Date.now() + 864e5).getDate()} ') && !text().includes("Revenir à aujourd'hui")`)) return `${2 * i + 2} s`;
+    }
+    return false;
   });
   return [day, i, d, w].flatMap((x) => x.errors);
 }

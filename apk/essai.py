@@ -15,6 +15,16 @@ def tap(label, tries=12, must=True):
         time.sleep(2); adb('shell', 'input', 'swipe', '540', '1400', '540', '1300')
     print('ABSENT :', label, [t for t, _ in nodes() if t][:40], flush=True)
     if must: shot('echec'); sys.exit(1)
+# Téléphone neuf : les services Google se mettent à jour puis redémarrent, et les messages envoyés pendant ce temps se perdent.
+# On attend qu'ils soient connectés sans avoir redémarré depuis 60 s.
+debut = stable = time.time(); pid = None
+while time.time() - debut < 420:
+    p = adb('shell', 'pidof', 'com.google.android.gms.persistent').strip()
+    lien = b'connected=mtalk' in adb('shell', 'dumpsys', 'activity', 'service', 'com.google.android.gms/.gcm.GcmService')
+    if p != pid or not lien: pid, stable = p, time.time()
+    if time.time() - stable > 60: break
+    time.sleep(5)
+print(f'Services Google stables : {time.time() - stable > 60}, après {time.time() - debut:.0f} s', flush=True)
 adb('shell', 'monkey', '-p', 'app.nourplanner', '-c', 'android.intent.category.LAUNCHER', '1')
 time.sleep(20); shot('1-ouverture')
 tap('Plus tard'); tap('Paramètres.*'); shot('2-parametres')
@@ -28,6 +38,13 @@ for _ in range(30):
     if any('fonctionne' in l for l in found): break
     time.sleep(2)
 print('\n'.join(found), flush=True)
+# Traces pour comprendre un échec : versions, autorisations, connexion à Google, journal.
+def trace(n, *a): open(f'out/{n}.txt', 'wb').write(adb('shell', *a))
+trace('notifications', 'dumpsys', 'notification', '--noredact')
+trace('google-push', 'dumpsys', 'activity', 'service', 'com.google.android.gms/.gcm.GcmService')
+trace('journal', 'logcat', '-d', '-v', 'time')
+for p in ('app.nourplanner', 'com.android.chrome', 'com.google.android.gms'):
+    trace(f'paquet-{p}', 'dumpsys', 'package', p)
 adb('shell', 'cmd', 'statusbar', 'expand-notifications'); time.sleep(3); shot('6-notification'); adb('shell', 'cmd', 'statusbar', 'collapse'); time.sleep(2)
 # Suivi du jeûne : répondre « Oui » pour aujourd'hui, le compteur passe à 1.
 tap('Paramètres.*', 4, False)

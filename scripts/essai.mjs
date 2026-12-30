@@ -241,6 +241,34 @@ async function phoneRun() {
   return [day, i, d, w].flatMap((x) => x.errors);
 }
 
+/** Noms très longs, avec ou sans espaces, seuls ou jusqu'à quatre à la même heure : la case reste visible et se touche. */
+async function longRun() {
+  const names = ["Réviser le chapitre trois d'histoire avec mon cousin puis appeler la famille avant de préparer le repas du soir", 'Anticonstitutionnellement'.repeat(4)];
+  const list = [];
+  [15, 30, 45, 60, 90].forEach((durationMin, i) =>
+    [1, 2, 3, 4].forEach((n, j) => {
+      for (let k = 0; k < n; k++)
+        list.push({ id: `l${i}-${n}-${k}`, title: names[(i + k) % 2], tracked: true, startDate: iso(-1 - j), timing: { type: 'fixed', time: `${String(1 + i * 4).padStart(2, '0')}:00` }, durationMin, recurrence: { kind: 'none' }, reminders: [0] });
+    }));
+  const a = await device({ before: `${CITY};localStorage['nour.events.v1'] ??= ${JSON.stringify(JSON.stringify(list))}` });
+  await a.open();
+  // Touche chaque case en son centre, là où le doigt se pose, et vérifie que le rond entier est visible.
+  const check = `const bad = []; let n = 0;
+    for (const box of [...document.querySelectorAll('[role=checkbox]')].filter((e) => / fait$/.test(e.getAttribute('aria-label')) && e.getClientRects().length)) {
+      box.scrollIntoView({ block: 'center' }); await sleep(30); n++;
+      const b = (box.firstElementChild ?? box).getBoundingClientRect(); const x = b.left + b.width / 2, y = b.top + b.height / 2;
+      const seen = [[x, y], [x, b.top + 2], [x, b.bottom - 2], [b.left + 2, y], [b.right - 2, y]].every(([p, q]) => box.contains(document.elementFromPoint(p, q)));
+      const was = box.getAttribute('aria-checked'); document.elementFromPoint(x, y)?.click(); await sleep(60);
+      if (find('Annuler')) await tap('Annuler');
+      if (!seen || box.getAttribute('aria-checked') === was) bad.push(Math.round(b.left) + ',' + Math.round(b.top) + ' ' + (box.closest('[aria-label*=" de "]')?.getAttribute('aria-label') ?? '').slice(-60));
+    }
+    if (bad.length) throw new Error(bad.length + ' cases sur ' + n + ' : ' + bad.join(' | ')); return n + ' cases';`;
+  for (const n of [1, 2, 3, 4])
+    await test(`Nom très long, ${n} à la même heure : la case se touche`, () => a.js(`await tap('Jour précédent'); ${check}`));
+  await test('Nom très long, vue semaine : la case se touche', () => a.js(`await tap('Semaine'); ${check}`));
+  return a.errors;
+}
+
 async function pushRun() {
   const a = await device({ before: CITY, main: true });
   await a.open();
@@ -271,6 +299,8 @@ async function pushRun() {
 }
 
 const errors = (await Promise.all((process.argv[3] === 'rappels' ? [pushRun()] : [firstRun(), eventsRun(), syncRun(), phoneRun(), pushRun()]).map((p) => p.catch((e) => (ko.push(e.message), console.log('✗ arrêt :', e.message), []))))).flat();
+// Seul, après les autres : il occupe trop le navigateur pour tourner en même temps que les notifications.
+if (process.argv[3] !== 'rappels') errors.push(...(await longRun().catch((e) => (ko.push(e.message), console.log('✗ arrêt :', e.message), []))));
 console.log(`\n${ok} réussis, ${ko.length} ratés${errors.length ? `, ${errors.length} erreurs de page : ${[...new Set(errors)].slice(0, 5).join(' | ')}` : ''}`);
 const clean = "const d = (p) => fetch(p, { method: 'DELETE' }); await d('/api/data/' + localStorage['nour.sync.key']); await d('/api/device/' + localStorage['nour.device.token'])";
 for (const js of devices) await js(clean).catch((e) => console.log('données d’essai non effacées :', e.message));

@@ -137,7 +137,7 @@ Exemple : du sport après le Maghreb.
 | Répéter tous les jours, ou certains jours | Dans le formulaire, touche **Répéter** |
 | Être prévenu avant | Touche **Rappel** : à l'heure, ou de 5 à 60 minutes avant |
 | Mettre une couleur | Touche **Couleur** |
-| Cocher quand c'est fait | Touche **Cocher quand c'est fait**, puis touche le rond ce jour-là |
+| Cocher quand c'est fait | Touche le rond de l'événement ce jour-là. Pour ne pas avoir de rond : **Enlever le rond à cocher**, dans le formulaire |
 | Changer quelque chose | Touche-le, change-le, puis **Enregistrer** |
 | Supprimer | Touche-le, descends, puis **Supprimer** |
 | Ajouter le Ramadan et le vendredi | ⚙, puis **Ajouter** à la ligne « Ramadan et Jumu'a » |

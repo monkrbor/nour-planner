@@ -73,7 +73,7 @@ export default function EventForm({ event, date, prayer: presetPrayer, time: pre
   );
   const [dates, setDates] = useState<ISODate[]>(rec.kind === 'dates' ? rec.dates : [date]);
   const [color, setColor] = useState<EventColor | undefined>(event?.color);
-  const [tracked, setTracked] = useState(!!event?.tracked);
+  const [tracked, setTracked] = useState(event ? !!event.tracked : true); // un nouvel événement se coche d'office
   const [open, setOpen] = useState<string | null>(null); // ligne dépliée
   const [error, setError] = useState<string | null>(null);
 
@@ -305,9 +305,9 @@ export default function EventForm({ event, date, prayer: presetPrayer, time: pre
               </Line>
             )}
 
-            <Pressable onPress={() => setTracked(!tracked)} accessibilityRole="checkbox" aria-checked={tracked} style={s.lineHead}>
-              <Text style={s.lineTitle}>Cocher quand c'est fait</Text>
-              <Text style={[s.lineValue, tracked && { color: theme.primary, fontFamily: fonts.bold }]}>{tracked ? '✓ Oui' : 'Non'}</Text>
+            <Pressable onPress={() => setTracked(!tracked)} accessibilityRole="checkbox" aria-checked={!tracked} style={s.lineHead}>
+              <Text style={s.lineTitle}>Enlever le rond à cocher</Text>
+              <Text style={[s.lineValue, !tracked && { color: theme.primary, fontFamily: fonts.bold }]}>{tracked ? 'Non' : '✓ Oui'}</Text>
             </Pressable>
           </View>
 

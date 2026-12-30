@@ -187,7 +187,7 @@ const WIDGETS = {
     if (tracked.length) text(w, `${tracked.filter((e) => e.done).length} sur ${tracked.length}`, 24, { bold: true, color: PRIMARY });
     w.addSpacer(6);
     if (tracked.length) eventRows(w, tracked, family === 'large' ? 9 : 3, family !== 'small');
-    else text(w, family === 'small' ? 'Aucun suivi' : "Active le suivi d'un événement dans l'app", 12, { color: MUTED });
+    else text(w, family === 'small' ? 'Rien à cocher' : "Rien à cocher aujourd'hui", 12, { color: MUTED });
   },
 
   ramadan(w, d) {
